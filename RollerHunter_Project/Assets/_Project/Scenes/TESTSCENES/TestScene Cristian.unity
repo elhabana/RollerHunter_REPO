@@ -1309,8 +1309,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c6a9fa98f6fa7ec43abef6e08ccddd44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
-  moveSpeed: 25
-  acceleration: 10
+  moveSpeed: 45
+  acceleration: 0.5
   deceleration: 0.5
   rotationSpeed: 100
   maxSpeed: 150
