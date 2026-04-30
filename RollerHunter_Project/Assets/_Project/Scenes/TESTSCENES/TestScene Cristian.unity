@@ -1310,8 +1310,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   moveSpeed: 45
-  acceleration: 0.5
-  deceleration: 0.5
+  acceleration: 1
+  deceleration: 1
   rotationSpeed: 100
   maxSpeed: 150
 --- !u!1660057539 &9223372036854775807
