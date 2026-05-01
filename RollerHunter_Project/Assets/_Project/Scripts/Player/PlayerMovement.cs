@@ -2,18 +2,15 @@ using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
-    [Header("Speed")]
-    [SerializeField] private float maxForwardSpeed = 10f;
+    [Header("References")]
+    [SerializeField] private Transform cameraTransform;
+
+    [Header("Movement")]
+    [SerializeField] private float moveSpeed = 10f;
     [SerializeField] private float acceleration = 8f;
     [SerializeField] private float deceleration = 3f;
-
-    [Header("Turning")]
-    [SerializeField] private float rotationSpeed = 140f;
-    [SerializeField] private float highSpeedTurnMultiplier = 0.6f;
-
-    [Header("Skate Feel")]
     [SerializeField] private float directionResponsiveness = 4f;
-    [SerializeField] private float reverseSpeedMultiplier = 0.5f;
+    [SerializeField] private float rotationSpeed = 10f;
 
     [Header("Jump")]
     [SerializeField] private float jumpForce = 7f;
@@ -21,8 +18,8 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private LayerMask groundLayer;
 
     private Rigidbody rb;
-    private float moveInput;
-    private float turnInput;
+    private Vector2 moveInput;
+    private Vector3 moveDirection;
     private bool jumpPressed;
     private bool isGrounded;
 
@@ -33,49 +30,51 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        moveInput = Input.GetAxisRaw("Vertical");
-        turnInput = Input.GetAxisRaw("Horizontal");
-
-        if (Input.GetKeyDown(KeyCode.Space))
-            jumpPressed = true;
+        ReadInput();
     }
 
     private void FixedUpdate()
     {
         CheckGround();
-        HandleRotation();
         HandleMovement();
+        HandleRotation();
         HandleJump();
     }
 
-    private void HandleRotation()
+    private void ReadInput()
     {
-        float currentSpeed = GetHorizontalVelocity().magnitude;
-        float speedRatio = Mathf.Clamp01(currentSpeed / maxForwardSpeed);
+        float horizontal = Input.GetAxisRaw("Horizontal");
+        float vertical = Input.GetAxisRaw("Vertical");
 
-        float turnFactor = Mathf.Lerp(1f, highSpeedTurnMultiplier, speedRatio);
-        float turnAmount = turnInput * rotationSpeed * turnFactor * Time.fixedDeltaTime;
+        moveInput = new Vector2(horizontal, vertical).normalized;
 
-        Quaternion turnRotation = Quaternion.Euler(0f, turnAmount, 0f);
-        rb.MoveRotation(rb.rotation * turnRotation);
+        if (Input.GetKeyDown(KeyCode.Space))
+            jumpPressed = true;
     }
 
     private void HandleMovement()
     {
         Vector3 currentHorizontalVelocity = GetHorizontalVelocity();
 
-        float targetSpeed = moveInput > 0f
-            ? moveInput * maxForwardSpeed
-            : moveInput * maxForwardSpeed * reverseSpeedMultiplier;
+        Vector3 cameraForward = cameraTransform.forward;
+        Vector3 cameraRight = cameraTransform.right;
 
-        Vector3 targetVelocity = transform.forward * targetSpeed;
+        cameraForward.y = 0f;
+        cameraRight.y = 0f;
 
-        float speedControl = Mathf.Abs(moveInput) > 0.01f ? acceleration : deceleration;
+        cameraForward.Normalize();
+        cameraRight.Normalize();
+
+        moveDirection = (cameraForward * moveInput.y + cameraRight * moveInput.x).normalized;
+
+        Vector3 targetVelocity = moveDirection * moveSpeed;
+
+        float control = moveInput.sqrMagnitude > 0.01f ? acceleration : deceleration;
 
         Vector3 newHorizontalVelocity = Vector3.Lerp(
             currentHorizontalVelocity,
             targetVelocity,
-            directionResponsiveness * speedControl * Time.fixedDeltaTime
+            directionResponsiveness * control * Time.fixedDeltaTime
         );
 
         rb.linearVelocity = new Vector3(
@@ -84,6 +83,26 @@ public class PlayerMovement : MonoBehaviour
             newHorizontalVelocity.z
         );
     }
+
+    private void HandleRotation()
+{
+    Vector3 horizontalVelocity = GetHorizontalVelocity();
+
+    if (horizontalVelocity.sqrMagnitude < 0.01f)
+        return;
+
+    Vector3 lookDirection = horizontalVelocity.normalized;
+
+    Quaternion targetRotation = Quaternion.LookRotation(lookDirection);
+    Quaternion smoothRotation = Quaternion.Slerp(
+        rb.rotation,
+        targetRotation,
+        rotationSpeed * Time.fixedDeltaTime
+    );
+
+    rb.MoveRotation(smoothRotation);
+}
+
 
     private void HandleJump()
     {
