@@ -422,7 +422,7 @@ GameObject:
   - component: {fileID: 1156118851}
   - component: {fileID: 1156118850}
   - component: {fileID: 1156118853}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: sm_floor
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1309,11 +1309,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c6a9fa98f6fa7ec43abef6e08ccddd44, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
-  moveSpeed: 45
-  acceleration: 1
-  deceleration: 1
+  maxForwardSpeed: 45
+  acceleration: 0.2
+  deceleration: 0.1
   rotationSpeed: 100
-  maxSpeed: 150
+  highSpeedTurnMultiplier: 0.5
+  directionResponsiveness: 8
+  reverseSpeedMultiplier: 1
+  jumpForce: 7
+  groundCheckDistance: 1.2
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 64
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

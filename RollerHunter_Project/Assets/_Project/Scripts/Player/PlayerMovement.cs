@@ -2,17 +2,29 @@ using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
-    [Header("Movement")]
-    [SerializeField] private float moveSpeed = 8f;
-    [SerializeField] private float acceleration = 12f;
-    [SerializeField] private float deceleration = 10f;
-    [SerializeField] private float rotationSpeed = 120f;
-    [SerializeField] private float maxSpeed = 10f;
+    [Header("Speed")]
+    [SerializeField] private float maxForwardSpeed = 10f;
+    [SerializeField] private float acceleration = 8f;
+    [SerializeField] private float deceleration = 3f;
+
+    [Header("Turning")]
+    [SerializeField] private float rotationSpeed = 140f;
+    [SerializeField] private float highSpeedTurnMultiplier = 0.6f;
+
+    [Header("Skate Feel")]
+    [SerializeField] private float directionResponsiveness = 4f;
+    [SerializeField] private float reverseSpeedMultiplier = 0.5f;
+
+    [Header("Jump")]
+    [SerializeField] private float jumpForce = 7f;
+    [SerializeField] private float groundCheckDistance = 1.2f;
+    [SerializeField] private LayerMask groundLayer;
 
     private Rigidbody rb;
-
     private float moveInput;
     private float turnInput;
+    private bool jumpPressed;
+    private bool isGrounded;
 
     private void Awake()
     {
@@ -21,51 +33,90 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
-        ReadInput();
+        moveInput = Input.GetAxisRaw("Vertical");
+        turnInput = Input.GetAxisRaw("Horizontal");
+
+        if (Input.GetKeyDown(KeyCode.Space))
+            jumpPressed = true;
     }
 
     private void FixedUpdate()
     {
+        CheckGround();
         HandleRotation();
         HandleMovement();
-        LimitSpeed();
-    }
-
-    private void ReadInput()
-    {
-        moveInput = Input.GetAxisRaw("Vertical");
-        turnInput = Input.GetAxisRaw("Horizontal");
+        HandleJump();
     }
 
     private void HandleRotation()
     {
-        float turnAmount = turnInput * rotationSpeed * Time.fixedDeltaTime;
-        Quaternion turnRotation = Quaternion.Euler(0f, turnAmount, 0f);
+        float currentSpeed = GetHorizontalVelocity().magnitude;
+        float speedRatio = Mathf.Clamp01(currentSpeed / maxForwardSpeed);
 
+        float turnFactor = Mathf.Lerp(1f, highSpeedTurnMultiplier, speedRatio);
+        float turnAmount = turnInput * rotationSpeed * turnFactor * Time.fixedDeltaTime;
+
+        Quaternion turnRotation = Quaternion.Euler(0f, turnAmount, 0f);
         rb.MoveRotation(rb.rotation * turnRotation);
     }
 
     private void HandleMovement()
     {
-        Vector3 horizontalVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        Vector3 currentHorizontalVelocity = GetHorizontalVelocity();
 
-        Vector3 targetVelocity = transform.forward * moveInput * moveSpeed;
+        float targetSpeed = moveInput > 0f
+            ? moveInput * maxForwardSpeed
+            : moveInput * maxForwardSpeed * reverseSpeedMultiplier;
 
-        float control = Mathf.Abs(moveInput) > 0.01f ? acceleration : deceleration;
+        Vector3 targetVelocity = transform.forward * targetSpeed;
 
-        Vector3 newVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, control * Time.fixedDeltaTime);
+        float speedControl = Mathf.Abs(moveInput) > 0.01f ? acceleration : deceleration;
 
-        rb.linearVelocity = new Vector3(newVelocity.x, rb.linearVelocity.y, newVelocity.z);
+        Vector3 newHorizontalVelocity = Vector3.Lerp(
+            currentHorizontalVelocity,
+            targetVelocity,
+            directionResponsiveness * speedControl * Time.fixedDeltaTime
+        );
+
+        rb.linearVelocity = new Vector3(
+            newHorizontalVelocity.x,
+            rb.linearVelocity.y,
+            newHorizontalVelocity.z
+        );
     }
 
-    private void LimitSpeed()
+    private void HandleJump()
     {
-        Vector3 horizontalVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
-
-        if (horizontalVelocity.magnitude <= maxSpeed)
+        if (!jumpPressed)
             return;
 
-        Vector3 limitedVelocity = horizontalVelocity.normalized * maxSpeed;
-        rb.linearVelocity = new Vector3(limitedVelocity.x, rb.linearVelocity.y, rb.linearVelocity.z);
+        if (!isGrounded)
+        {
+            jumpPressed = false;
+            return;
+        }
+
+        Vector3 velocity = rb.linearVelocity;
+        velocity.y = 0f;
+        rb.linearVelocity = velocity;
+
+        rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+
+        jumpPressed = false;
+    }
+
+    private void CheckGround()
+    {
+        isGrounded = Physics.Raycast(
+            transform.position,
+            Vector3.down,
+            groundCheckDistance,
+            groundLayer
+        );
+    }
+
+    private Vector3 GetHorizontalVelocity()
+    {
+        return new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
     }
 }
