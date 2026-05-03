@@ -932,6 +932,8 @@ GameObject:
   - component: {fileID: 1482575161}
   - component: {fileID: 1482575160}
   - component: {fileID: 1482575165}
+  - component: {fileID: 1482575166}
+  - component: {fileID: 1482575167}
   m_Layer: 8
   m_Name: Enemy
   m_TagString: Untagged
@@ -1073,7 +1075,43 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f29b4373c7ae7114a855a6f5a4d900d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHealth
-  maxHealth: 30
+  maxHealth: 100
+  destroyOnDeath: 1
+--- !u!114 &1482575166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1482575159}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3004e6a005be57447b0447098bff51d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMeleeAttack
+  damage: 10
+  attackRate: 1
+--- !u!135 &1482575167
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1482575159}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 2
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1484806619
 GameObject:
   m_ObjectHideFlags: 0
@@ -1581,7 +1619,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponShooter
   playerCamera: {fileID: 1915597686}
   playerMovement: {fileID: 2061397980}
-  damage: 10
+  damage: 20
   fireRate: 0.3
   shootDistance: 100
   aimPriorityDuration: 0.8
@@ -1911,6 +1949,7 @@ GameObject:
   - component: {fileID: 2061397979}
   - component: {fileID: 2061397980}
   - component: {fileID: 2061397981}
+  - component: {fileID: 2061397982}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -2079,6 +2118,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCombat
   weaponHolder: {fileID: 1484806620}
+--- !u!114 &2061397982
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2061397974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 315415be77e695f4ea2f07fb1932d99a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerHealth
+  maxHealth: 100
+  destroyOnDeath: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
