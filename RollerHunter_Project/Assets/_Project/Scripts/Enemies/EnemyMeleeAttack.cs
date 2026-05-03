@@ -6,12 +6,15 @@ public class EnemyMeleeAttack : MonoBehaviour
     [SerializeField] private float damage = 10f;
     [SerializeField] private float attackRate = 1f;
 
-    private IDamageable currentTarget;
+    private PlayerHealth currentTarget;
     private float nextAttackTime;
 
     private void Update()
     {
         if (currentTarget == null)
+            return;
+
+        if (currentTarget.IsDead)
             return;
 
         if (Time.time < nextAttackTime)
@@ -20,20 +23,20 @@ public class EnemyMeleeAttack : MonoBehaviour
         nextAttackTime = Time.time + attackRate;
         currentTarget.TakeDamage(damage);
 
-        Debug.Log(gameObject.name + " ataca e inflige " + damage + " de daño");
+        Debug.Log(gameObject.name + " ataca al jugador e inflige " + damage + " de daño");
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.TryGetComponent<IDamageable>(out var damageable))
+        if (other.TryGetComponent<PlayerHealth>(out var playerHealth))
         {
-            currentTarget = damageable;
+            currentTarget = playerHealth;
         }
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.TryGetComponent<IDamageable>(out var damageable) && damageable == currentTarget)
+        if (other.TryGetComponent<PlayerHealth>(out var playerHealth) && playerHealth == currentTarget)
         {
             currentTarget = null;
         }
