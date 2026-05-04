@@ -21,12 +21,22 @@ public class EnemyChase : MonoBehaviour
         agent = GetComponent<NavMeshAgent>();
     }
 
+    private void Awake()
+    {
+        if (agent == null)
+        {
+            agent = GetComponent<NavMeshAgent>();
+        }
+
+        if (agent != null)
+        {
+            agent.updateRotation = false;
+        }
+    }
+
     private void Update()
     {
-        if (detectionRange == null || agent == null)
-            return;
-
-        if (!agent.isOnNavMesh)
+        if (detectionRange == null || agent == null || !agent.isOnNavMesh)
             return;
 
         PlayerHealth target = detectionRange.CurrentTarget;
@@ -38,7 +48,6 @@ public class EnemyChase : MonoBehaviour
         }
 
         agent.stoppingDistance = stopDistance;
-
         RotateTowardsTarget(target.transform);
 
         if (Time.time < nextUpdateTime)

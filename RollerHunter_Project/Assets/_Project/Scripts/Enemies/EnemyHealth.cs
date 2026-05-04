@@ -6,26 +6,27 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     [Header("Health")]
     [SerializeField] private float maxHealth = 30f;
 
-    private float currentHealth;
-    private bool isDead;
+    public float CurrentHealth { get; private set; }
+    public float MaxHealth => maxHealth;
+    public bool IsDead { get; private set; }
 
     public event Action<EnemyHealth> OnEnemyDied;
 
     private void Awake()
     {
-        currentHealth = maxHealth;
+        CurrentHealth = maxHealth;
     }
 
     public void TakeDamage(float amount)
     {
-        if (isDead)
+        if (IsDead || amount <= 0f)
             return;
 
-        currentHealth -= amount;
+        CurrentHealth -= amount;
 
-        Debug.Log(gameObject.name + " recibe " + amount + " de daño. Vida restante: " + currentHealth);
+        Debug.Log(gameObject.name + " recibe " + amount + " de dano. Vida restante: " + CurrentHealth);
 
-        if (currentHealth <= 0f)
+        if (CurrentHealth <= 0f)
         {
             Die();
         }
@@ -33,14 +34,12 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
     private void Die()
     {
-        if (isDead)
+        if (IsDead)
             return;
 
-        isDead = true;
-
+        IsDead = true;
         Debug.Log(gameObject.name + " ha muerto");
         OnEnemyDied?.Invoke(this);
-
         Destroy(gameObject);
     }
 }

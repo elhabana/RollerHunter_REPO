@@ -26,9 +26,9 @@ public class WaveSpawner : MonoBehaviour
     [Header("UI")]
     [SerializeField] private UIWave uiWave;
 
-    private int currentWaveIndex = 0;
-    private bool isSpawning;
-    private readonly List<EnemyHealth> aliveEnemies = new();
+    private readonly List<EnemyHealth> aliveEnemies = new List<EnemyHealth>();
+    private int currentWaveIndex;
+    private bool isWaveRunning;
 
     private void Start()
     {
@@ -40,24 +40,26 @@ public class WaveSpawner : MonoBehaviour
 
     public void StartNextWave()
     {
-        if (isSpawning)
+        if (isWaveRunning)
             return;
 
         if (currentWaveIndex >= waves.Length)
         {
-            Debug.Log("No quedan más rondas");
+            Debug.Log("No quedan mas rondas");
+
             if (uiWave != null)
             {
                 uiWave.HideWaveUI();
             }
+
             return;
         }
 
-        StartCoroutine(SpawnWaveCoroutine(waves[currentWaveIndex], currentWaveIndex + 1));
+        StartCoroutine(SpawnWaveCoroutine(waves[currentWaveIndex], currentWaveIndex + 1, currentWaveIndex));
         currentWaveIndex++;
     }
 
-    private IEnumerator SpawnWaveCoroutine(Wave wave, int waveNumber)
+    private IEnumerator SpawnWaveCoroutine(Wave wave, int waveNumber, int waveIndex)
     {
         if (spawnPoints == null || spawnPoints.Length == 0)
         {
@@ -65,13 +67,19 @@ public class WaveSpawner : MonoBehaviour
             yield break;
         }
 
-        if (wave.enemyPrefab == null)
+        if (wave == null)
         {
-            Debug.LogWarning("La wave no tiene enemyPrefab");
+            Debug.LogWarning("La wave es null. Indice: " + waveIndex);
             yield break;
         }
 
-        isSpawning = true;
+        if (wave.enemyPrefab == null)
+        {
+            Debug.LogWarning("La wave '" + wave.waveName + "' no tiene enemyPrefab");
+            yield break;
+        }
+
+        isWaveRunning = true;
         aliveEnemies.Clear();
 
         if (uiWave != null)
@@ -91,47 +99,39 @@ public class WaveSpawner : MonoBehaviour
             uiWave.HideWaveUI();
         }
 
-        int spawnCount = spawnPoints.Length;
-        int baseEnemiesPerSpawn = wave.enemyCount / spawnCount;
-        int remainder = wave.enemyCount % spawnCount;
-
-        for (int i = 0; i < spawnCount; i++)
+        for (int enemyIndex = 0; enemyIndex < wave.enemyCount; enemyIndex++)
         {
-            int enemiesToSpawnHere = baseEnemiesPerSpawn;
+            SpawnPoint spawnPoint = spawnPoints[enemyIndex % spawnPoints.Length];
 
-            if (i < remainder)
+            GameObject enemyObject = Instantiate(
+                wave.enemyPrefab,
+                spawnPoint.transform.position,
+                spawnPoint.transform.rotation
+            );
+
+            EnemyHealth enemyHealth = enemyObject.GetComponentInChildren<EnemyHealth>();
+
+            if (enemyHealth != null)
             {
-                enemiesToSpawnHere++;
+                aliveEnemies.Add(enemyHealth);
+                enemyHealth.OnEnemyDied += HandleEnemyDied;
+            }
+            else
+            {
+                Debug.LogWarning("El enemigo instanciado no tiene EnemyHealth: " + enemyObject.name);
             }
 
-            for (int j = 0; j < enemiesToSpawnHere; j++)
-            {
-                GameObject enemyObject = Instantiate(
-                    wave.enemyPrefab,
-                    spawnPoints[i].transform.position,
-                    spawnPoints[i].transform.rotation
-                );
-
-                EnemyHealth enemyHealth = enemyObject.GetComponent<EnemyHealth>();
-
-                if (enemyHealth != null)
-                {
-                    aliveEnemies.Add(enemyHealth);
-                    enemyHealth.OnEnemyDied += HandleEnemyDied;
-                }
-
-                yield return new WaitForSeconds(wave.timeBetweenSpawns);
-            }
+            yield return new WaitForSeconds(wave.timeBetweenSpawns);
         }
-
-        isSpawning = false;
 
         while (aliveEnemies.Count > 0)
         {
+            aliveEnemies.RemoveAll(enemy => enemy == null);
             yield return null;
         }
 
         Debug.Log("Ronda terminada: " + wave.waveName);
+        isWaveRunning = false;
 
         StartNextWave();
     }

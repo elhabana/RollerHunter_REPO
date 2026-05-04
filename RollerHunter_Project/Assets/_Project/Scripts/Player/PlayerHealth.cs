@@ -5,7 +5,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 {
     [Header("Health")]
     [SerializeField] private float maxHealth = 100f;
-    [SerializeField] private bool destroyOnDeath = false;
+    [SerializeField] private bool destroyOnDeath;
 
     public float CurrentHealth { get; private set; }
     public float MaxHealth => maxHealth;
@@ -22,16 +22,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount)
     {
-        if (IsDead)
-            return;
-
-        if (amount <= 0f)
+        if (IsDead || amount <= 0f)
             return;
 
         CurrentHealth = Mathf.Max(CurrentHealth - amount, 0f);
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
 
-        Debug.Log(gameObject.name + " recibe " + amount + " de daño. Vida restante: " + CurrentHealth);
+        Debug.Log(gameObject.name + " recibe " + amount + " de dano. Vida restante: " + CurrentHealth);
 
         if (CurrentHealth <= 0f)
         {
@@ -41,10 +38,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public void Heal(float amount)
     {
-        if (IsDead)
-            return;
-
-        if (amount <= 0f)
+        if (IsDead || amount <= 0f)
             return;
 
         CurrentHealth = Mathf.Min(CurrentHealth + amount, maxHealth);
@@ -58,7 +52,6 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
         IsDead = true;
         Debug.Log(gameObject.name + " ha muerto");
-
         OnDied?.Invoke();
 
         if (destroyOnDeath)

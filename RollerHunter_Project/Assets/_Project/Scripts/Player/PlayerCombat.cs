@@ -21,15 +21,17 @@ public class PlayerCombat : MonoBehaviour
         if (weaponHolder == null)
             return;
 
-        if (weaponHolder.childCount == 0)
-            return;
-
-        currentWeapon = weaponHolder.GetChild(0).GetComponent<WeaponShooter>();
+        currentWeapon = weaponHolder.GetComponentInChildren<WeaponShooter>();
     }
 
     private void HandleCombatInput()
     {
-        if (Input.GetMouseButtonDown(0) && currentWeapon != null)
+        if (currentWeapon == null)
+            return;
+
+        currentWeapon.SetAiming(Input.GetMouseButton(1));
+
+        if (Input.GetMouseButtonDown(0))
         {
             currentWeapon.TryShoot();
         }

@@ -50,7 +50,5 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-
-        Debug.Log("Cambio a DeadCam");
     }
 }
