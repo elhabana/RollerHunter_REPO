@@ -119,6 +119,37 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &43312403
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 43312404}
+  m_Layer: 8
+  m_Name: aimpoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &43312404
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 43312403}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.593, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1482575164}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &78195891
 GameObject:
   m_ObjectHideFlags: 0
@@ -1922,6 +1953,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 701778834}
+  - {fileID: 43312404}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1482575165
@@ -2799,10 +2831,14 @@ MonoBehaviour:
   damage: 20
   fireRate: 0.3
   shootDistance: 100
-  aimPriorityDuration: 0.8
   hitLayers:
     serializedVersion: 2
     m_Bits: 448
+  autoAimRadius: 20
+  autoAimMaxDistance: 40
+  enemyLayers:
+    serializedVersion: 2
+    m_Bits: 256
 --- !u!1 &1915597682
 GameObject:
   m_ObjectHideFlags: 0
@@ -3411,8 +3447,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   cameraTransform: {fileID: 1915597683}
   moveSpeed: 45
-  acceleration: 0.2555555
-  deceleration: 0.0888888
+  acceleration: 0.25
+  deceleration: 0.08
   directionResponsiveness: 8
   rotationSpeed: 80
   jumpForce: 7
