@@ -1,0 +1,58 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+public class EnemyChase : MonoBehaviour
+{
+    [Header("References")]
+    [SerializeField] private Transform target;
+    [SerializeField] private NavMeshAgent agent;
+
+    [Header("Chase")]
+    [SerializeField] private float updateRate = 0.2f;
+    [SerializeField] private float stopDistance = 1.5f;
+
+    [Header("Rotation")]
+    [SerializeField] private float rotationSpeed = 8f;
+
+    private float nextUpdateTime;
+
+    private void Reset()
+    {
+        agent = GetComponent<NavMeshAgent>();
+    }
+
+    private void Update()
+    {
+        if (target == null || agent == null)
+            return;
+
+        if (!agent.isOnNavMesh)
+            return;
+
+        agent.stoppingDistance = stopDistance;
+
+        RotateTowardsTarget();
+
+        if (Time.time < nextUpdateTime)
+            return;
+
+        nextUpdateTime = Time.time + updateRate;
+        agent.SetDestination(target.position);
+    }
+
+    private void RotateTowardsTarget()
+    {
+        Vector3 direction = target.position - transform.position;
+        direction.y = 0f;
+
+        if (direction.sqrMagnitude < 0.01f)
+            return;
+
+        Quaternion targetRotation = Quaternion.LookRotation(direction.normalized);
+        transform.rotation = Quaternion.Slerp(
+            transform.rotation,
+            targetRotation,
+            rotationSpeed * Time.deltaTime
+        );
+    }
+}
