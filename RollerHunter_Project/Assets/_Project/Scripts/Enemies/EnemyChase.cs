@@ -4,7 +4,7 @@ using UnityEngine.AI;
 public class EnemyChase : MonoBehaviour
 {
     [Header("References")]
-    [SerializeField] private Transform target;
+    [SerializeField] private EnemyDetection detectionRange;
     [SerializeField] private NavMeshAgent agent;
 
     [Header("Chase")]
@@ -23,24 +23,32 @@ public class EnemyChase : MonoBehaviour
 
     private void Update()
     {
-        if (target == null || agent == null)
+        if (detectionRange == null || agent == null)
             return;
 
         if (!agent.isOnNavMesh)
             return;
 
+        PlayerHealth target = detectionRange.CurrentTarget;
+
+        if (target == null || target.IsDead)
+        {
+            agent.ResetPath();
+            return;
+        }
+
         agent.stoppingDistance = stopDistance;
 
-        RotateTowardsTarget();
+        RotateTowardsTarget(target.transform);
 
         if (Time.time < nextUpdateTime)
             return;
 
         nextUpdateTime = Time.time + updateRate;
-        agent.SetDestination(target.position);
+        agent.SetDestination(target.transform.position);
     }
 
-    private void RotateTowardsTarget()
+    private void RotateTowardsTarget(Transform target)
     {
         Vector3 direction = target.position - transform.position;
         direction.y = 0f;
