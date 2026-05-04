@@ -8,6 +8,21 @@ public class PlayerHealthUI : MonoBehaviour
     [SerializeField] private Slider healthSlider;
     [SerializeField] private GameObject fillObject;
 
+    [Header("Colors")]
+    [SerializeField] private Color highHealthColor = Color.green;
+    [SerializeField] private Color mediumHealthColor = Color.yellow;
+    [SerializeField] private Color lowHealthColor = Color.red;
+
+    private Image fillImage;
+
+    private void Awake()
+    {
+        if (fillObject != null)
+        {
+            fillImage = fillObject.GetComponent<Image>();
+        }
+    }
+
     private void OnEnable()
     {
         if (playerHealth != null)
@@ -43,6 +58,24 @@ public class PlayerHealthUI : MonoBehaviour
         if (fillObject != null)
         {
             fillObject.SetActive(currentHealth > 0f);
+        }
+
+        if (fillImage != null && maxHealth > 0f)
+        {
+            float healthPercent = currentHealth / maxHealth;
+
+            if (healthPercent > 0.5f)
+            {
+                fillImage.color = highHealthColor;
+            }
+            else if (healthPercent > 0.2f)
+            {
+                fillImage.color = mediumHealthColor;
+            }
+            else
+            {
+                fillImage.color = lowHealthColor;
+            }
         }
     }
 }
