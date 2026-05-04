@@ -5,9 +5,6 @@ public class CameraController : MonoBehaviour
     [Header("Target")]
     [SerializeField] private Transform target;
 
-    [Header("Follow")]
-    [SerializeField] private float followSpeed = 10f;
-
     [Header("Rotation")]
     [SerializeField] private float mouseSensitivity = 120f;
     [SerializeField] private float minPitch = -20f;
@@ -17,10 +14,12 @@ public class CameraController : MonoBehaviour
     [SerializeField] private Transform cameraTransform;
     [SerializeField] private float defaultDistance = 6f;
     [SerializeField] private float minDistance = 1.5f;
-    [SerializeField] private float collisionRadius = 0.3f;
-    [SerializeField] private float collisionOffset = 0.2f;
-    [SerializeField] private float distanceSmoothSpeed = 10f;
+    [SerializeField] private float collisionRadius = 0.5f;
+    [SerializeField] private float collisionOffset = 0.35f;
+    [SerializeField] private float distanceSmoothSpeed = 12f;
     [SerializeField] private LayerMask collisionLayers;
+    [SerializeField] private int collisionResolveIterations = 5;
+    [SerializeField] private float collisionStepBack = 0.1f;
 
     private float yaw;
     private float pitch;
@@ -29,10 +28,21 @@ public class CameraController : MonoBehaviour
     private void Start()
     {
         Vector3 currentRotation = transform.eulerAngles;
+
         yaw = currentRotation.y;
         pitch = currentRotation.x;
 
+        if (pitch > 180f)
+        {
+            pitch -= 360f;
+        }
+
+        pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
         currentDistance = defaultDistance;
+
+        Vector3 localPosition = cameraTransform.localPosition;
+        localPosition.z = -defaultDistance;
+        cameraTransform.localPosition = localPosition;
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -67,11 +77,7 @@ public class CameraController : MonoBehaviour
         if (target == null)
             return;
 
-        transform.position = Vector3.Lerp(
-            transform.position,
-            target.position,
-            followSpeed * Time.deltaTime
-        );
+        transform.position = target.position;
     }
 
     private void HandleCameraCollision()
@@ -87,7 +93,8 @@ public class CameraController : MonoBehaviour
             direction,
             out RaycastHit hit,
             defaultDistance,
-            collisionLayers))
+            collisionLayers,
+            QueryTriggerInteraction.Ignore))
         {
             targetDistance = Mathf.Clamp(
                 hit.distance - collisionOffset,
@@ -96,14 +103,40 @@ public class CameraController : MonoBehaviour
             );
         }
 
-        currentDistance = Mathf.Lerp(
-            currentDistance,
-            targetDistance,
-            distanceSmoothSpeed * Time.deltaTime
-        );
+        for (int i = 0; i < collisionResolveIterations; i++)
+        {
+            Vector3 checkPosition = origin + direction * targetDistance;
 
-        Vector3 localPosition = cameraTransform.localPosition;
-        localPosition.z = -currentDistance;
-        cameraTransform.localPosition = localPosition;
+            bool isStillColliding = Physics.CheckSphere(
+                checkPosition,
+                collisionRadius,
+                collisionLayers,
+                QueryTriggerInteraction.Ignore
+            );
+
+            if (!isStillColliding)
+                break;
+
+            targetDistance = Mathf.Max(minDistance, targetDistance - collisionStepBack);
+        }
+
+        if (targetDistance < currentDistance)
+        {
+            currentDistance = targetDistance;
+        }
+        else
+        {
+            currentDistance = Mathf.Lerp(
+                currentDistance,
+                targetDistance,
+                distanceSmoothSpeed * Time.deltaTime
+            );
+        }
+
+        cameraTransform.localPosition = new Vector3(
+            cameraTransform.localPosition.x,
+            cameraTransform.localPosition.y,
+            -currentDistance
+        );
     }
 }
