@@ -1,17 +1,31 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class WeaponShooter : MonoBehaviour
 {
+    public struct ShotFeedbackData
+    {
+        public Vector3 Origin;
+        public Vector3 EndPoint;
+        public Vector3 Direction;
+        public Vector3 SurfaceNormal;
+        public Transform TargetRoot;
+        public Collider HitCollider;
+        public bool HasHit;
+    }
+
     [Header("References")]
     [SerializeField] private Camera playerCamera;
     [SerializeField] private PlayerMovement playerMovement;
+    [SerializeField] private Transform firePoint;
 
     [Header("Shooting")]
     [SerializeField] private float damage = 10f;
     [SerializeField] private float fireRate = 0.3f;
     [SerializeField] private float shootDistance = 100f;
     [SerializeField] private float aimPriorityDuration = 0.2f;
+    [SerializeField] private float recoilImpulse = 1.5f;
     [SerializeField] private LayerMask hitLayers;
 
     [Header("Auto Aim")]
@@ -19,9 +33,21 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private float autoAimMaxDistance = 40f;
     [SerializeField] private LayerMask enemyLayers;
 
+    public event Action<ShotFeedbackData> OnShotFired;
+    public event Action<ShotFeedbackData> OnShotHit;
+    public event Action<ShotFeedbackData> OnShotMiss;
+
     private float nextFireTime;
     private bool isAiming;
     private Transform currentAimTarget;
+
+    private void Awake()
+    {
+        if (firePoint == null)
+        {
+            firePoint = transform;
+        }
+    }
 
     private void Update()
     {
@@ -52,6 +78,8 @@ public class WeaponShooter : MonoBehaviour
         if (playerCamera == null || playerMovement == null)
             return;
 
+        ShotFeedbackData shotData;
+
         if (isAiming && currentAimTarget != null && IsTargetStillValid(currentAimTarget))
         {
             Vector3 aimPoint = GetAimPoint(currentAimTarget);
@@ -66,7 +94,19 @@ public class WeaponShooter : MonoBehaviour
                 hitLayers,
                 QueryTriggerInteraction.Ignore))
             {
-                if (!TryApplyDamage(aimedHit.collider))
+                Transform targetRoot = ResolveTargetRoot(aimedHit.collider);
+                bool damageApplied = TryApplyDamage(aimedHit.collider);
+                shotData = BuildShotFeedbackData(
+                    aimedHit.point,
+                    (aimedHit.point - ResolveShotOrigin()).normalized,
+                    aimedHit.normal,
+                    true,
+                    targetRoot,
+                    aimedHit.collider
+                );
+                NotifyShot(shotData);
+
+                if (!damageApplied)
                 {
                     Debug.Log("Bloqueado por: " + aimedHit.collider.name);
                 }
@@ -76,6 +116,16 @@ public class WeaponShooter : MonoBehaviour
             else
             {
                 ApplyDamageToTargetRoot(currentAimTarget);
+                Vector3 shotDirection = (aimPoint - ResolveShotOrigin()).normalized;
+                shotData = BuildShotFeedbackData(
+                    aimPoint,
+                    shotDirection,
+                    -shotDirection,
+                    true,
+                    currentAimTarget,
+                    null
+                );
+                NotifyShot(shotData);
                 Debug.DrawRay(playerCamera.transform.position, aimDirection * aimDistance, Color.yellow, 1f);
             }
 
@@ -95,13 +145,34 @@ public class WeaponShooter : MonoBehaviour
 
         if (Physics.Raycast(ray, out RaycastHit hit, shootDistance, hitLayers, QueryTriggerInteraction.Ignore))
         {
-            TryApplyDamage(hit.collider);
+            bool damageApplied = TryApplyDamage(hit.collider);
+            shotData = BuildShotFeedbackData(
+                hit.point,
+                (hit.point - ResolveShotOrigin()).normalized,
+                hit.normal,
+                true,
+                ResolveTargetRoot(hit.collider),
+                hit.collider
+            );
+            NotifyShot(shotData);
 
             Debug.DrawRay(ray.origin, ray.direction * hit.distance, Color.red, 1f);
             Debug.Log("He golpeado: " + hit.collider.name);
         }
         else
         {
+            Vector3 missPoint = ray.origin + ray.direction * shootDistance;
+            Vector3 shotDirection = (missPoint - ResolveShotOrigin()).normalized;
+            shotData = BuildShotFeedbackData(
+                missPoint,
+                shotDirection,
+                -shotDirection,
+                false,
+                null,
+                null
+            );
+            NotifyShot(shotData);
+
             Debug.DrawRay(ray.origin, ray.direction * shootDistance, Color.green, 1f);
             Debug.Log("No he golpeado nada");
         }
@@ -215,6 +286,66 @@ public class WeaponShooter : MonoBehaviour
         }
 
         return sourceCollider.transform.root;
+    }
+
+    private ShotFeedbackData BuildShotFeedbackData(
+        Vector3 endPoint,
+        Vector3 shotDirection,
+        Vector3 surfaceNormal,
+        bool hasHit,
+        Transform targetRoot,
+        Collider hitCollider)
+    {
+        Vector3 origin = ResolveShotOrigin();
+        Vector3 finalDirection = shotDirection.sqrMagnitude > 0.001f
+            ? shotDirection.normalized
+            : (endPoint - origin).normalized;
+
+        return new ShotFeedbackData
+        {
+            Origin = origin,
+            EndPoint = endPoint,
+            Direction = finalDirection,
+            SurfaceNormal = surfaceNormal.sqrMagnitude > 0.001f ? surfaceNormal.normalized : -finalDirection,
+            TargetRoot = targetRoot,
+            HitCollider = hitCollider,
+            HasHit = hasHit
+        };
+    }
+
+    private void NotifyShot(ShotFeedbackData shotData)
+    {
+        OnShotFired?.Invoke(shotData);
+
+        if (shotData.HasHit)
+        {
+            OnShotHit?.Invoke(shotData);
+        }
+        else
+        {
+            OnShotMiss?.Invoke(shotData);
+        }
+
+        ApplyRecoil(shotData.Direction);
+    }
+
+    private Vector3 ResolveShotOrigin()
+    {
+        return firePoint != null ? firePoint.position : transform.position;
+    }
+
+    private void ApplyRecoil(Vector3 shotDirection)
+    {
+        if (playerMovement == null || recoilImpulse <= 0f)
+            return;
+
+        Vector3 recoilDirection = -shotDirection;
+        recoilDirection.y = 0f;
+
+        if (recoilDirection.sqrMagnitude < 0.001f)
+            return;
+
+        playerMovement.ApplyPlanarImpulse(recoilDirection.normalized * recoilImpulse);
     }
 
     private bool TryApplyDamage(Collider sourceCollider)

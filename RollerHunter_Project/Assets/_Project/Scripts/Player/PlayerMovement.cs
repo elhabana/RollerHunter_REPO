@@ -6,11 +6,15 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Transform cameraTransform;
 
     [Header("Movement")]
-    [SerializeField] private float moveSpeed = 10f;
-    [SerializeField] private float acceleration = 8f;
-    [SerializeField] private float deceleration = 3f;
-    [SerializeField] private float directionResponsiveness = 4f;
-    [SerializeField] private float rotationSpeed = 10f;
+    [SerializeField] private float moveSpeed = 14f;
+    [SerializeField] private float acceleration = 24f;
+    [SerializeField] private float deceleration = 12f;
+    [SerializeField] private float directionResponsiveness = 10f;
+    [SerializeField] private float rotationSpeed = 14f;
+    [SerializeField] private float brakingDeceleration = 20f;
+    [SerializeField] private float highSpeedTurnResponsiveness = 3f;
+    [SerializeField] private float reverseTurnMultiplier = 0.45f;
+    [SerializeField] private float airControlPercent = 0.55f;
 
     [Header("Jump")]
     [SerializeField] private float jumpForce = 7f;
@@ -26,6 +30,11 @@ public class PlayerMovement : MonoBehaviour
     private bool isAimRotationOverriding;
     private Vector3 aimLookDirection;
     private float aimRotationEndTime;
+
+    public bool IsGrounded => isGrounded;
+    public bool HasMoveInput => moveInput.sqrMagnitude > 0.01f;
+    public float CurrentPlanarSpeed => GetHorizontalVelocity().magnitude;
+    public Vector3 CurrentPlanarVelocity => GetHorizontalVelocity();
 
     private void Awake()
     {
@@ -73,8 +82,6 @@ public class PlayerMovement : MonoBehaviour
 
     private void HandleMovement()
     {
-        Vector3 currentHorizontalVelocity = GetHorizontalVelocity();
-
         Vector3 cameraForward = cameraTransform.forward;
         Vector3 cameraRight = cameraTransform.right;
 
@@ -85,22 +92,71 @@ public class PlayerMovement : MonoBehaviour
         cameraRight.Normalize();
 
         moveDirection = (cameraForward * moveInput.y + cameraRight * moveInput.x).normalized;
+        Vector3 currentHorizontalVelocity = GetHorizontalVelocity();
+        float controlFactor = isGrounded ? 1f : airControlPercent;
+        Vector3 newHorizontalVelocity;
 
-        Vector3 targetVelocity = moveDirection * moveSpeed;
+        if (moveDirection.sqrMagnitude < 0.001f)
+        {
+            newHorizontalVelocity = Vector3.MoveTowards(
+                currentHorizontalVelocity,
+                Vector3.zero,
+                deceleration * controlFactor * Time.fixedDeltaTime
+            );
+        }
+        else
+        {
+            float currentSpeed = currentHorizontalVelocity.magnitude;
+            float speedRatio = moveSpeed > 0.01f ? Mathf.Clamp01(currentSpeed / moveSpeed) : 0f;
+            float steeringResponsiveness = Mathf.Lerp(
+                directionResponsiveness,
+                highSpeedTurnResponsiveness,
+                speedRatio
+            );
 
-        float control = moveInput.sqrMagnitude > 0.01f ? acceleration : deceleration;
+            Vector3 currentDirection = currentSpeed > 0.01f
+                ? currentHorizontalVelocity / currentSpeed
+                : moveDirection;
 
-        Vector3 newHorizontalVelocity = Vector3.Lerp(
-            currentHorizontalVelocity,
-            targetVelocity,
-            directionResponsiveness * control * Time.fixedDeltaTime
-        );
+            float alignment = Vector3.Dot(currentDirection, moveDirection);
+            float reverseFactor = alignment < 0f ? reverseTurnMultiplier : 1f;
+
+            Vector3 steeredDirection = Vector3.Slerp(
+                currentDirection,
+                moveDirection,
+                steeringResponsiveness * reverseFactor * controlFactor * Time.fixedDeltaTime
+            ).normalized;
+
+            float targetSpeed = moveSpeed * moveInput.magnitude;
+            float speedStep = acceleration * controlFactor * Time.fixedDeltaTime;
+            float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, speedStep);
+
+            if (alignment < -0.15f && currentSpeed > targetSpeed)
+            {
+                nextSpeed = Mathf.MoveTowards(
+                    currentSpeed,
+                    targetSpeed * 0.25f,
+                    brakingDeceleration * controlFactor * Time.fixedDeltaTime
+                );
+            }
+
+            newHorizontalVelocity = steeredDirection * nextSpeed;
+        }
 
         rb.linearVelocity = new Vector3(
             newHorizontalVelocity.x,
             rb.linearVelocity.y,
             newHorizontalVelocity.z
         );
+    }
+
+    public void ApplyPlanarImpulse(Vector3 impulse)
+    {
+        if (impulse.sqrMagnitude < 0.0001f)
+            return;
+
+        Vector3 planarImpulse = new Vector3(impulse.x, 0f, impulse.z);
+        rb.AddForce(planarImpulse, ForceMode.Impulse);
     }
 
     private void HandleRotation()
