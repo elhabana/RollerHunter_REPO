@@ -3,6 +3,14 @@ using UnityEngine;
 
 public class PlayerHealth : MonoBehaviour, IDamageable
 {
+    public struct DamageFeedbackData
+    {
+        public float DamageAmount;
+        public Vector3 HitPoint;
+        public Vector3 HitDirection;
+        public Transform SourceTransform;
+    }
+
     [Header("Health")]
     [SerializeField] private float maxHealth = 100f;
     [SerializeField] private bool destroyOnDeath;
@@ -12,6 +20,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public bool IsDead { get; private set; }
 
     public event Action<float, float> OnHealthChanged;
+    public event Action<DamageFeedbackData> OnDamaged;
     public event Action OnDied;
 
     private void Awake()
@@ -22,11 +31,19 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount)
     {
+        TakeDamage(amount, null);
+    }
+
+    public void TakeDamage(float amount, Transform sourceTransform)
+    {
         if (IsDead || amount <= 0f)
             return;
 
+        DamageFeedbackData feedbackData = BuildDamageFeedbackData(amount, sourceTransform);
+
         CurrentHealth = Mathf.Max(CurrentHealth - amount, 0f);
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+        OnDamaged?.Invoke(feedbackData);
 
         Debug.Log(gameObject.name + " recibe " + amount + " de dano. Vida restante: " + CurrentHealth);
 
@@ -34,6 +51,32 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         {
             Die();
         }
+    }
+
+    private DamageFeedbackData BuildDamageFeedbackData(float amount, Transform sourceTransform)
+    {
+        Vector3 hitDirection = transform.forward;
+
+        if (sourceTransform != null)
+        {
+            hitDirection = (transform.position - sourceTransform.position).normalized;
+        }
+
+        if (hitDirection.sqrMagnitude < 0.001f)
+        {
+            hitDirection = transform.forward;
+        }
+
+        Vector3 hitPoint = transform.position + Vector3.up;
+        hitPoint += hitDirection.normalized * 0.35f;
+
+        return new DamageFeedbackData
+        {
+            DamageAmount = amount,
+            HitPoint = hitPoint,
+            HitDirection = hitDirection.normalized,
+            SourceTransform = sourceTransform
+        };
     }
 
     public void Heal(float amount)

@@ -28,6 +28,7 @@ public class CameraController : MonoBehaviour
     private float currentDistance;
     private bool isAutoAimControlling;
     private Vector3 autoAimWorldPoint;
+    private bool isMouseCaptured;
 
     private void Start()
     {
@@ -36,13 +37,12 @@ public class CameraController : MonoBehaviour
         pitch = currentRotation.x;
 
         currentDistance = defaultDistance;
-
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        ReleaseMouseCapture();
     }
 
     private void LateUpdate()
     {
+        UpdateMouseCapture();
         FollowTarget();
         RotateCamera();
         HandleCameraCollision();
@@ -50,6 +50,9 @@ public class CameraController : MonoBehaviour
 
     private void RotateCamera()
     {
+        if (!isMouseCaptured && !isAutoAimControlling)
+            return;
+
         if (isAutoAimControlling)
         {
             RotateTowardsAutoAimPoint();
@@ -76,6 +79,34 @@ public class CameraController : MonoBehaviour
     public void ClearAutoAimTarget()
     {
         isAutoAimControlling = false;
+    }
+
+    private void UpdateMouseCapture()
+    {
+        if (!isMouseCaptured && Input.GetMouseButtonDown(0))
+        {
+            CaptureMouse();
+            return;
+        }
+
+        if (isMouseCaptured && Input.GetKeyDown(KeyCode.Escape))
+        {
+            ReleaseMouseCapture();
+        }
+    }
+
+    private void CaptureMouse()
+    {
+        isMouseCaptured = true;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    private void ReleaseMouseCapture()
+    {
+        isMouseCaptured = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     private void RotateTowardsAutoAimPoint()

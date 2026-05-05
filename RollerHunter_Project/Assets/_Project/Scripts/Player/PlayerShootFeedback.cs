@@ -8,8 +8,6 @@ public class PlayerShootFeedback : MonoBehaviour
     [SerializeField] private AudioSource audioSource;
 
     [Header("VFX")]
-    [SerializeField] private GameObject muzzleFlashPrefab;
-    [SerializeField] private float muzzleFlashLifetime = 1f;
     [SerializeField] private GameObject tracerPrefab;
     [SerializeField] private float tracerSpeed = 80f;
     [SerializeField] private GameObject impactPrefab;
@@ -53,8 +51,6 @@ public class PlayerShootFeedback : MonoBehaviour
         Quaternion spawnRotation = shotData.Direction.sqrMagnitude > 0.001f
             ? Quaternion.LookRotation(shotData.Direction)
             : transform.rotation;
-
-        SpawnTimedVfx(muzzleFlashPrefab, spawnPosition, spawnRotation, muzzleFlashLifetime);
 
         if (tracerPrefab != null)
         {

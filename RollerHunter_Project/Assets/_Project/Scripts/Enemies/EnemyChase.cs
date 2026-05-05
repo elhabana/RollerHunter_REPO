@@ -16,7 +16,15 @@ public class EnemyChase : MonoBehaviour
     [Header("Rotation")]
     [SerializeField] private float rotationSpeed = 8f;
 
+    [Header("Roaming")]
+    [SerializeField] private bool roamWhenIdle = true;
+    [SerializeField] private float roamRadius = 12f;
+    [SerializeField] private float roamArrivalDistance = 1f;
+    [SerializeField] private Vector2 roamPauseRange = new Vector2(0.5f, 1.5f);
+
     private float nextUpdateTime;
+    private float nextRoamTime;
+    private Vector3 roamOrigin;
 
     private void Reset()
     {
@@ -46,6 +54,8 @@ public class EnemyChase : MonoBehaviour
             rb.isKinematic = true;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
         }
+
+        roamOrigin = transform.position;
     }
 
     private void Update()
@@ -60,7 +70,7 @@ public class EnemyChase : MonoBehaviour
 
         if (target == null || target.IsDead)
         {
-            agent.ResetPath();
+            UpdateRoaming();
             return;
         }
 
@@ -72,6 +82,37 @@ public class EnemyChase : MonoBehaviour
 
         nextUpdateTime = Time.time + updateRate;
         agent.SetDestination(target.transform.position);
+    }
+
+    private void UpdateRoaming()
+    {
+        if (!roamWhenIdle)
+        {
+            agent.ResetPath();
+            return;
+        }
+
+        agent.stoppingDistance = 0f;
+
+        if (agent.pathPending)
+            return;
+
+        if (HasReachedCurrentRoamDestination())
+        {
+            if (nextRoamTime <= 0f)
+            {
+                nextRoamTime = Time.time + Random.Range(roamPauseRange.x, roamPauseRange.y);
+            }
+
+            if (Time.time >= nextRoamTime)
+            {
+                TrySetNextRoamDestination();
+            }
+
+            return;
+        }
+
+        RotateTowardsVelocity();
     }
 
     private bool TryRecoverToNavMesh()
@@ -90,9 +131,51 @@ public class EnemyChase : MonoBehaviour
         return warped;
     }
 
+    private bool HasReachedCurrentRoamDestination()
+    {
+        if (!agent.hasPath)
+            return true;
+
+        return agent.remainingDistance <= roamArrivalDistance;
+    }
+
+    private void TrySetNextRoamDestination()
+    {
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            Vector2 randomCircle = Random.insideUnitCircle * roamRadius;
+            Vector3 candidate = roamOrigin + new Vector3(randomCircle.x, 0f, randomCircle.y);
+
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, roamRadius, NavMesh.AllAreas))
+                continue;
+
+            agent.SetDestination(hit.position);
+            nextRoamTime = 0f;
+            return;
+        }
+
+        nextRoamTime = Time.time + 0.5f;
+    }
+
     private void RotateTowardsTarget(Transform target)
     {
         Vector3 direction = target.position - transform.position;
+        direction.y = 0f;
+
+        if (direction.sqrMagnitude < 0.01f)
+            return;
+
+        Quaternion targetRotation = Quaternion.LookRotation(direction.normalized);
+        transform.rotation = Quaternion.Slerp(
+            transform.rotation,
+            targetRotation,
+            rotationSpeed * Time.deltaTime
+        );
+    }
+
+    private void RotateTowardsVelocity()
+    {
+        Vector3 direction = agent.desiredVelocity;
         direction.y = 0f;
 
         if (direction.sqrMagnitude < 0.01f)

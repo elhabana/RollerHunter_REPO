@@ -3022,6 +3022,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1900153639}
   - {fileID: 1321212003}
   - {fileID: 943336142}
   m_Father: {fileID: 1915597683}
@@ -4339,6 +4340,81 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1867660053}
   m_CullTransparentMesh: 1
+--- !u!1 &1900153638
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1900153639}
+  - component: {fileID: 1900153641}
+  - component: {fileID: 1900153640}
+  m_Layer: 0
+  m_Name: DamageFeedBack
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1900153639
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900153638}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1240091216}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1900153640
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900153638}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 0d47834200c2e0a48a1b3a46ac3d7e7e, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 1
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &1900153641
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900153638}
+  m_CullTransparentMesh: 1
 --- !u!1 &1913668014
 GameObject:
   m_ObjectHideFlags: 0
@@ -4500,6 +4576,7 @@ MonoBehaviour:
   audioSource: {fileID: 1913668023}
   muzzleFlashPrefab: {fileID: 85941164691198867, guid: bad3cf055489f0e4e9cd51bd9cdb7008, type: 3}
   muzzleFlashLifetime: 1
+  muzzleFlashRotationOffset: {x: 0, y: 0, z: 0}
   tracerPrefab: {fileID: 3226506910322988314, guid: eccbc655050af0b4f81d8db39f84a58e, type: 3}
   tracerSpeed: 80
   impactPrefab: {fileID: 4306488877223958017, guid: ecb38e0319a6ad44cbca52d7b5add7a6, type: 3}
@@ -4534,13 +4611,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1913668021}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.5, y: 0.5, z: 0.5, w: 0.5}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0.475}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1913668015}
-  m_LocalEulerAnglesHint: {x: 0, y: 90, z: 90}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!82 &1913668023
 AudioSource:
   m_ObjectHideFlags: 0
@@ -5178,6 +5255,7 @@ GameObject:
   - component: {fileID: 2061397983}
   - component: {fileID: 2061397984}
   - component: {fileID: 2061397985}
+  - component: {fileID: 2061397986}
   m_Layer: 9
   m_Name: Player
   m_TagString: Untagged
@@ -5378,9 +5456,13 @@ MonoBehaviour:
   playerHealth: {fileID: 2061397982}
   healthSlider: {fileID: 943336141}
   fillObject: {fileID: 1600251816}
+  damageFeedbackImage: {fileID: 1900153640}
   highHealthColor: {r: 0, g: 0.8113208, b: 0, a: 1}
   mediumHealthColor: {r: 0.8301887, g: 0.7640382, b: 0, a: 1}
   lowHealthColor: {r: 0.8396226, g: 0, b: 0, a: 1}
+  minDamageAlpha: 0.136
+  maxDamageAlpha: 0.435
+  damageFadeOutSpeed: 1
 --- !u!114 &2061397984
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5415,6 +5497,27 @@ MonoBehaviour:
   stopSpeedThreshold: 17
   requireGrounded: 1
   fadeSpeed: 6
+--- !u!114 &2061397986
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2061397974}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75d08ac8ef3b49ff8d82e28efd6f7d97, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDamageVFXFeedback
+  playerHealth: {fileID: 2061397982}
+  vfxAnchor: {fileID: 504362429}
+  audioSource: {fileID: 0}
+  damageVfxPrefab: {fileID: 8782009059513614302, guid: 171dda363e9efd94ca9bc63e38ca9658, type: 3}
+  damageVfxLifetime: 2
+  localOffset: {x: 0, y: 1, z: 0}
+  sideOffset: 0.35
+  damageClip: {fileID: 8300000, guid: e19bc11f06100294889a8b3783d3f37f, type: 3}
+  damageVolume: 0.5
 --- !u!1 &2065263823
 GameObject:
   m_ObjectHideFlags: 0

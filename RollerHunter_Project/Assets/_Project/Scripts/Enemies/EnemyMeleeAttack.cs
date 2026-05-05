@@ -24,7 +24,7 @@ public class EnemyMeleeAttack : MonoBehaviour
             return;
 
         nextAttackTime = Time.time + attackRate;
-        currentTarget.TakeDamage(damage);
+        currentTarget.TakeDamage(damage, transform);
 
         Debug.Log(gameObject.name + " ataca al jugador e inflige " + damage + " de dano");
     }

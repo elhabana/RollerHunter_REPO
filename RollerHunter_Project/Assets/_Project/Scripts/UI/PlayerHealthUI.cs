@@ -7,13 +7,21 @@ public class PlayerHealthUI : MonoBehaviour
     [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private Slider healthSlider;
     [SerializeField] private GameObject fillObject;
+    [SerializeField] private Image damageFeedbackImage;
 
     [Header("Colors")]
     [SerializeField] private Color highHealthColor = Color.green;
     [SerializeField] private Color mediumHealthColor = Color.yellow;
     [SerializeField] private Color lowHealthColor = Color.red;
 
+    [Header("Damage Feedback")]
+    [SerializeField] [Range(0f, 1f)] private float minDamageAlpha = 0.18f;
+    [SerializeField] [Range(0f, 1f)] private float maxDamageAlpha = 0.7f;
+    [SerializeField] private float damageFadeOutSpeed = 2.5f;
+
     private Image fillImage;
+    private float currentDamageAlpha;
+    private float targetDamageAlpha;
 
     private void Awake()
     {
@@ -21,6 +29,13 @@ public class PlayerHealthUI : MonoBehaviour
         {
             fillImage = fillObject.GetComponent<Image>();
         }
+
+        if (damageFeedbackImage == null)
+        {
+            damageFeedbackImage = FindDamageFeedbackImage();
+        }
+
+        SetDamageFeedbackAlpha(0f);
     }
 
     private void OnEnable()
@@ -28,6 +43,7 @@ public class PlayerHealthUI : MonoBehaviour
         if (playerHealth != null)
         {
             playerHealth.OnHealthChanged += UpdateHealthUI;
+            playerHealth.OnDamaged += ShowDamageFeedback;
         }
     }
 
@@ -44,7 +60,18 @@ public class PlayerHealthUI : MonoBehaviour
         if (playerHealth != null)
         {
             playerHealth.OnHealthChanged -= UpdateHealthUI;
+            playerHealth.OnDamaged -= ShowDamageFeedback;
         }
+    }
+
+    private void Update()
+    {
+        if (damageFeedbackImage == null)
+            return;
+
+        targetDamageAlpha = Mathf.MoveTowards(targetDamageAlpha, 0f, damageFadeOutSpeed * Time.deltaTime);
+        currentDamageAlpha = Mathf.MoveTowards(currentDamageAlpha, targetDamageAlpha, damageFadeOutSpeed * Time.deltaTime);
+        SetDamageFeedbackAlpha(currentDamageAlpha);
     }
 
     private void UpdateHealthUI(float currentHealth, float maxHealth)
@@ -77,5 +104,43 @@ public class PlayerHealthUI : MonoBehaviour
                 fillImage.color = lowHealthColor;
             }
         }
+    }
+
+    private void ShowDamageFeedback(PlayerHealth.DamageFeedbackData damageData)
+    {
+        if (damageFeedbackImage == null || playerHealth == null || playerHealth.MaxHealth <= 0f)
+            return;
+
+        float missingHealthPercent = 1f - Mathf.Clamp01(playerHealth.CurrentHealth / playerHealth.MaxHealth);
+        float peakAlpha = Mathf.Lerp(minDamageAlpha, maxDamageAlpha, missingHealthPercent);
+
+        targetDamageAlpha = Mathf.Max(targetDamageAlpha, peakAlpha);
+        currentDamageAlpha = Mathf.Max(currentDamageAlpha, peakAlpha);
+        SetDamageFeedbackAlpha(currentDamageAlpha);
+    }
+
+    private void SetDamageFeedbackAlpha(float alpha)
+    {
+        if (damageFeedbackImage == null)
+            return;
+
+        Color color = damageFeedbackImage.color;
+        color.a = Mathf.Clamp01(alpha);
+        damageFeedbackImage.color = color;
+    }
+
+    private Image FindDamageFeedbackImage()
+    {
+        Image[] images = FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int i = 0; i < images.Length; i++)
+        {
+            if (images[i] != null && images[i].name == "DamageFeedBack")
+            {
+                return images[i];
+            }
+        }
+
+        return null;
     }
 }
