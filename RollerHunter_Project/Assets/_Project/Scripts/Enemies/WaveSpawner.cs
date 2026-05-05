@@ -1,9 +1,18 @@
 using System.Collections;
 using System.Collections.Generic;
+using System;
 using UnityEngine;
 
 public class WaveSpawner : MonoBehaviour
 {
+    public struct EnemySpawnData
+    {
+        public GameObject EnemyInstance;
+        public SpawnPoint SpawnPoint;
+        public Vector3 Position;
+        public Quaternion Rotation;
+    }
+
     [System.Serializable]
     public class Wave
     {
@@ -26,12 +35,22 @@ public class WaveSpawner : MonoBehaviour
     [Header("UI")]
     [SerializeField] private UIWave uiWave;
 
+    [Header("Presentation")]
+    [SerializeField] private EnemySpawnFeedback spawnFeedback;
+
+    public event Action<EnemySpawnData> OnEnemySpawned;
+
     private readonly List<EnemyHealth> aliveEnemies = new List<EnemyHealth>();
     private int currentWaveIndex;
     private bool isWaveRunning;
 
     private void Start()
     {
+        if (spawnFeedback == null)
+        {
+            spawnFeedback = GetComponent<EnemySpawnFeedback>();
+        }
+
         if (startFirstWaveOnStart)
         {
             StartNextWave();
@@ -102,12 +121,32 @@ public class WaveSpawner : MonoBehaviour
         for (int enemyIndex = 0; enemyIndex < wave.enemyCount; enemyIndex++)
         {
             SpawnPoint spawnPoint = spawnPoints[enemyIndex % spawnPoints.Length];
+            Vector3 spawnPosition = spawnPoint.transform.position;
+            Quaternion spawnRotation = spawnPoint.transform.rotation;
+
+            if (spawnFeedback != null)
+            {
+                float revealDelay = spawnFeedback.PlaySpawnFeedback(spawnPoint, spawnPosition, spawnRotation);
+
+                if (revealDelay > 0f)
+                {
+                    yield return new WaitForSeconds(revealDelay);
+                }
+            }
 
             GameObject enemyObject = Instantiate(
                 wave.enemyPrefab,
-                spawnPoint.transform.position,
-                spawnPoint.transform.rotation
+                spawnPosition,
+                spawnRotation
             );
+
+            OnEnemySpawned?.Invoke(new EnemySpawnData
+            {
+                EnemyInstance = enemyObject,
+                SpawnPoint = spawnPoint,
+                Position = spawnPosition,
+                Rotation = spawnRotation
+            });
 
             EnemyHealth enemyHealth = enemyObject.GetComponentInChildren<EnemyHealth>();
 

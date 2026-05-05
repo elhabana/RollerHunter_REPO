@@ -1,0 +1,100 @@
+using UnityEngine;
+
+public class EnemySpawnFeedback : MonoBehaviour
+{
+    [Header("References")]
+    [SerializeField] private WaveSpawner waveSpawner;
+    [SerializeField] private AudioSource audioSource;
+
+    [Header("VFX")]
+    [SerializeField] private GameObject spawnVfxPrefab;
+    [SerializeField] private float spawnVfxLifetime = 3f;
+    [SerializeField] [Range(0f, 1f)] private float enemyRevealNormalizedTime = 0.5f;
+    [SerializeField] private Vector3 spawnVfxOffset = Vector3.zero;
+
+    [Header("Audio")]
+    [SerializeField] private AudioClip spawnClip;
+    [SerializeField] [Range(0f, 1f)] private float spawnVolume = 1f;
+
+    private AudioSource lastSpawnPointAudioSource;
+
+    private void Awake()
+    {
+        if (waveSpawner == null)
+        {
+            waveSpawner = GetComponent<WaveSpawner>();
+        }
+
+        if (audioSource == null)
+        {
+            audioSource = GetComponent<AudioSource>();
+        }
+    }
+
+    public float PlaySpawnFeedback(SpawnPoint spawnPoint, Vector3 position, Quaternion rotation)
+    {
+        lastSpawnPointAudioSource = spawnPoint != null ? spawnPoint.AudioSource : null;
+
+        Vector3 spawnPosition = position + spawnVfxOffset;
+        SpawnTimedVfx(spawnPosition, rotation);
+        PlaySpawnClip(spawnPosition);
+
+        if (spawnVfxPrefab == null || spawnVfxLifetime <= 0f)
+            return 0f;
+
+        return spawnVfxLifetime * enemyRevealNormalizedTime;
+    }
+
+    private void SpawnTimedVfx(Vector3 position, Quaternion rotation)
+    {
+        if (spawnVfxPrefab == null)
+            return;
+
+        GameObject instance = Instantiate(spawnVfxPrefab, position, rotation);
+        ForceOneShot(instance);
+
+        if (spawnVfxLifetime > 0f)
+        {
+            Destroy(instance, spawnVfxLifetime);
+        }
+    }
+
+    private void PlaySpawnClip(Vector3 position)
+    {
+        if (spawnClip == null)
+            return;
+
+        AudioSource targetAudioSource = ResolveAudioSource();
+
+        if (targetAudioSource != null)
+        {
+            targetAudioSource.PlayOneShot(spawnClip, spawnVolume);
+            return;
+        }
+
+        AudioSource.PlayClipAtPoint(spawnClip, position, spawnVolume);
+    }
+
+    private AudioSource ResolveAudioSource()
+    {
+        return lastSpawnPointAudioSource != null ? lastSpawnPointAudioSource : audioSource;
+    }
+
+    private void ForceOneShot(GameObject instance)
+    {
+        ParticleSystem[] particleSystems = instance.GetComponentsInChildren<ParticleSystem>(true);
+
+        for (int i = 0; i < particleSystems.Length; i++)
+        {
+            ParticleSystem particleSystem = particleSystems[i];
+            ParticleSystem.MainModule main = particleSystem.main;
+            main.loop = false;
+            particleSystem.Play(true);
+        }
+    }
+
+    private void OnValidate()
+    {
+        spawnVfxLifetime = Mathf.Max(0f, spawnVfxLifetime);
+    }
+}
