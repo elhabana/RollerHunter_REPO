@@ -119,6 +119,7 @@ Material:
     - _Usecenterglow: 0
     - _Usecustomrandom: 0
     - _Usedepth: 0
+    - _VertexAlphaRef: 1
     - _ZWrite: 1
     m_Colors:
     - _Color: {r: 0.9137255, g: 0.5220769, b: 0.23529412, a: 1}
@@ -130,5 +131,6 @@ Material:
     - _OverlayColor: {r: 1, g: 1, b: 1, a: 1}
     - _OverlayFlowSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _SpeedMainTexUVNoiseZW: {r: 0, g: 0, b: 0, a: 0}
-    - _TintColor: {r: 0.7205882, g: 0.38441116, b: 0.23313148, a: 0.36}
+    - _TintColor: {r: 0.6804013, g: 0, b: 0.6981132, a: 0.36}
   m_BuildTextureStacks: []
+  m_AllowLocking: 1

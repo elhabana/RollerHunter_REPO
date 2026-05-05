@@ -372,8 +372,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyChase
   detectionRange: {fileID: 569672759896245813}
   agent: {fileID: 878593329327763487}
+  rb: {fileID: 8142345144385587346}
   updateRate: 0.3
   stopDistance: 1
+  navMeshRecoveryRadius: 1.5
   rotationSpeed: 8
 --- !u!195 &878593329327763487
 NavMeshAgent:

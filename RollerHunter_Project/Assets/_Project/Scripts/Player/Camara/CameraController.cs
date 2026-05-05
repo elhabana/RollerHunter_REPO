@@ -12,6 +12,7 @@ public class CameraController : MonoBehaviour
     [SerializeField] private float mouseSensitivity = 120f;
     [SerializeField] private float minPitch = -20f;
     [SerializeField] private float maxPitch = 60f;
+    [SerializeField] private float autoAimRotationSpeed = 10f;
 
     [Header("Camera Distance")]
     [SerializeField] private Transform cameraTransform;
@@ -25,6 +26,8 @@ public class CameraController : MonoBehaviour
     private float yaw;
     private float pitch;
     private float currentDistance;
+    private bool isAutoAimControlling;
+    private Vector3 autoAimWorldPoint;
 
     private void Start()
     {
@@ -38,19 +41,21 @@ public class CameraController : MonoBehaviour
         Cursor.visible = false;
     }
 
-    private void Update()
-    {
-        RotateCamera();
-    }
-
     private void LateUpdate()
     {
         FollowTarget();
+        RotateCamera();
         HandleCameraCollision();
     }
 
     private void RotateCamera()
     {
+        if (isAutoAimControlling)
+        {
+            RotateTowardsAutoAimPoint();
+            return;
+        }
+
         float mouseX = Input.GetAxis("Mouse X");
         float mouseY = Input.GetAxis("Mouse Y");
 
@@ -60,6 +65,73 @@ public class CameraController : MonoBehaviour
         pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
 
         transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+    }
+
+    public void SetAutoAimTarget(Vector3 worldPoint)
+    {
+        autoAimWorldPoint = worldPoint;
+        isAutoAimControlling = true;
+    }
+
+    public void ClearAutoAimTarget()
+    {
+        isAutoAimControlling = false;
+    }
+
+    private void RotateTowardsAutoAimPoint()
+    {
+        Quaternion desiredRigRotation = SolveAutoAimRigRotation();
+        Vector3 desiredEulerAngles = desiredRigRotation.eulerAngles;
+
+        float targetYaw = desiredEulerAngles.y;
+        float targetPitch = NormalizeAngle(desiredEulerAngles.x);
+        targetPitch = Mathf.Clamp(targetPitch, minPitch, maxPitch);
+
+        yaw = Mathf.LerpAngle(yaw, targetYaw, autoAimRotationSpeed * Time.deltaTime);
+        pitch = Mathf.Lerp(pitch, targetPitch, autoAimRotationSpeed * Time.deltaTime);
+
+        transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+    }
+
+    private Quaternion SolveAutoAimRigRotation()
+    {
+        if (cameraTransform == null || cameraTransform.parent != transform)
+        {
+            Vector3 direction = autoAimWorldPoint - transform.position;
+
+            if (direction.sqrMagnitude < 0.001f)
+                return transform.rotation;
+
+            return Quaternion.LookRotation(direction.normalized);
+        }
+
+        Quaternion localCameraRotation = cameraTransform.localRotation;
+        Vector3 localCameraPosition = cameraTransform.localPosition;
+        Quaternion candidateRigRotation = transform.rotation;
+
+        // The camera is orbiting around the rig pivot, so we iterate a few times
+        // to solve both its final world position and the required forward vector.
+        for (int i = 0; i < 3; i++)
+        {
+            Vector3 candidateCameraPosition = transform.position + (candidateRigRotation * localCameraPosition);
+            Vector3 direction = autoAimWorldPoint - candidateCameraPosition;
+
+            if (direction.sqrMagnitude < 0.001f)
+                return candidateRigRotation;
+
+            Quaternion desiredCameraRotation = Quaternion.LookRotation(direction.normalized);
+            candidateRigRotation = desiredCameraRotation * Quaternion.Inverse(localCameraRotation);
+        }
+
+        return candidateRigRotation;
+    }
+
+    private float NormalizeAngle(float angle)
+    {
+        if (angle > 180f)
+            angle -= 360f;
+
+        return angle;
     }
 
     private void FollowTarget()

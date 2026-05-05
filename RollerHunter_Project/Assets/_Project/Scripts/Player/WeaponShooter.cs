@@ -19,6 +19,7 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private Camera playerCamera;
     [SerializeField] private PlayerMovement playerMovement;
     [SerializeField] private Transform firePoint;
+    [SerializeField] private CameraController cameraController;
 
     [Header("Shooting")]
     [SerializeField] private float damage = 10f;
@@ -47,6 +48,11 @@ public class WeaponShooter : MonoBehaviour
         {
             firePoint = transform;
         }
+
+        if (cameraController == null && playerCamera != null)
+        {
+            cameraController = playerCamera.GetComponentInParent<CameraController>();
+        }
     }
 
     private void Update()
@@ -61,6 +67,7 @@ public class WeaponShooter : MonoBehaviour
         if (!isAiming)
         {
             currentAimTarget = null;
+            ClearCameraAutoAim();
         }
     }
 
@@ -181,7 +188,10 @@ public class WeaponShooter : MonoBehaviour
     private void UpdateAimTarget()
     {
         if (!isAiming || playerCamera == null || playerMovement == null)
+        {
+            ClearCameraAutoAim();
             return;
+        }
 
         if (currentAimTarget == null || !IsTargetStillValid(currentAimTarget))
         {
@@ -189,14 +199,24 @@ public class WeaponShooter : MonoBehaviour
         }
 
         if (currentAimTarget == null)
+        {
+            ClearCameraAutoAim();
             return;
+        }
 
-        Vector3 lookDirection = GetAimPoint(currentAimTarget) - playerMovement.transform.position;
+        Vector3 aimPoint = GetAimPoint(currentAimTarget);
+
+        Vector3 lookDirection = aimPoint - playerMovement.transform.position;
         lookDirection.y = 0f;
 
         if (lookDirection.sqrMagnitude > 0.01f)
         {
             playerMovement.OverrideRotationFromAim(lookDirection.normalized, aimPriorityDuration);
+        }
+
+        if (cameraController != null)
+        {
+            cameraController.SetAutoAimTarget(aimPoint);
         }
     }
 
@@ -332,6 +352,14 @@ public class WeaponShooter : MonoBehaviour
     private Vector3 ResolveShotOrigin()
     {
         return firePoint != null ? firePoint.position : transform.position;
+    }
+
+    private void ClearCameraAutoAim()
+    {
+        if (cameraController != null)
+        {
+            cameraController.ClearAutoAimTarget();
+        }
     }
 
     private void ApplyRecoil(Vector3 shotDirection)

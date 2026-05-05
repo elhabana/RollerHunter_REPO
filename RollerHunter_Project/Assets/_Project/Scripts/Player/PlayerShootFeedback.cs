@@ -10,15 +10,18 @@ public class PlayerShootFeedback : MonoBehaviour
     [Header("VFX")]
     [SerializeField] private GameObject muzzleFlashPrefab;
     [SerializeField] private float muzzleFlashLifetime = 1f;
-    [SerializeField] private ProjectileTracerVFX tracerPrefab;
+    [SerializeField] private GameObject tracerPrefab;
     [SerializeField] private float tracerSpeed = 80f;
     [SerializeField] private GameObject impactPrefab;
     [SerializeField] private float impactLifetime = 2f;
 
     [Header("Audio")]
     [SerializeField] private AudioClip shotClip;
+    [SerializeField] [Range(0f, 1f)] private float shotVolume = 1f;
     [SerializeField] private AudioClip tracerClip;
+    [SerializeField] [Range(0f, 1f)] private float tracerVolume = 0.8f;
     [SerializeField] private AudioClip impactClip;
+    [SerializeField] [Range(0f, 1f)] private float impactVolume = 1f;
 
     private void Awake()
     {
@@ -34,7 +37,6 @@ public class PlayerShootFeedback : MonoBehaviour
             return;
 
         weaponShooter.OnShotFired += HandleShotFired;
-        weaponShooter.OnShotHit += HandleShotHit;
     }
 
     private void OnDisable()
@@ -43,7 +45,6 @@ public class PlayerShootFeedback : MonoBehaviour
             return;
 
         weaponShooter.OnShotFired -= HandleShotFired;
-        weaponShooter.OnShotHit -= HandleShotHit;
     }
 
     private void HandleShotFired(WeaponShooter.ShotFeedbackData shotData)
@@ -57,22 +58,41 @@ public class PlayerShootFeedback : MonoBehaviour
 
         if (tracerPrefab != null)
         {
-            ProjectileTracerVFX tracerInstance = Instantiate(tracerPrefab, spawnPosition, spawnRotation);
-            tracerInstance.Play(spawnPosition, shotData.EndPoint, tracerSpeed);
+            GameObject tracerObject = Instantiate(tracerPrefab, spawnPosition, spawnRotation);
+            ProjectileTracerVFX tracerInstance = tracerObject.GetComponent<ProjectileTracerVFX>();
+
+            if (tracerInstance == null)
+            {
+                tracerInstance = tracerObject.AddComponent<ProjectileTracerVFX>();
+            }
+
+            tracerInstance.Play(
+                spawnPosition,
+                shotData.EndPoint,
+                tracerSpeed,
+                () => HandleTracerArrived(shotData)
+            );
+        }
+        else if (shotData.HasHit)
+        {
+            HandleTracerArrived(shotData);
         }
 
-        PlayClip(shotClip, spawnPosition);
-        PlayClip(tracerClip, spawnPosition);
+        PlayClip(shotClip, spawnPosition, shotVolume);
+        PlayClip(tracerClip, spawnPosition, tracerVolume);
     }
 
-    private void HandleShotHit(WeaponShooter.ShotFeedbackData shotData)
+    private void HandleTracerArrived(WeaponShooter.ShotFeedbackData shotData)
     {
+        if (!shotData.HasHit)
+            return;
+
         Quaternion impactRotation = shotData.SurfaceNormal.sqrMagnitude > 0.001f
             ? Quaternion.LookRotation(shotData.SurfaceNormal)
             : Quaternion.LookRotation(-shotData.Direction);
 
         SpawnTimedVfx(impactPrefab, shotData.EndPoint, impactRotation, impactLifetime);
-        PlayClip(impactClip, shotData.EndPoint);
+        PlayClip(impactClip, shotData.EndPoint, impactVolume);
     }
 
     private Vector3 GetSpawnPosition(WeaponShooter.ShotFeedbackData shotData)
@@ -96,17 +116,17 @@ public class PlayerShootFeedback : MonoBehaviour
         }
     }
 
-    private void PlayClip(AudioClip clip, Vector3 position)
+    private void PlayClip(AudioClip clip, Vector3 position, float volume)
     {
-        if (clip == null)
+        if (clip == null || volume <= 0f)
             return;
 
         if (audioSource != null)
         {
-            audioSource.PlayOneShot(clip);
+            audioSource.PlayOneShot(clip, volume);
             return;
         }
 
-        AudioSource.PlayClipAtPoint(clip, position);
+        AudioSource.PlayClipAtPoint(clip, position, volume);
     }
 }

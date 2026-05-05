@@ -4051,6 +4051,7 @@ MonoBehaviour:
   playerCamera: {fileID: 1915597686}
   playerMovement: {fileID: 2061397980}
   firePoint: {fileID: 1913668022}
+  cameraController: {fileID: 0}
   damage: 20
   fireRate: 0.3
   shootDistance: 100
@@ -4081,13 +4082,16 @@ MonoBehaviour:
   audioSource: {fileID: 1913668023}
   muzzleFlashPrefab: {fileID: 85941164691198867, guid: bad3cf055489f0e4e9cd51bd9cdb7008, type: 3}
   muzzleFlashLifetime: 1
-  tracerPrefab: {fileID: 0}
+  tracerPrefab: {fileID: 3226506910322988314, guid: eccbc655050af0b4f81d8db39f84a58e, type: 3}
   tracerSpeed: 80
   impactPrefab: {fileID: 4306488877223958017, guid: ecb38e0319a6ad44cbca52d7b5add7a6, type: 3}
   impactLifetime: 2
   shotClip: {fileID: 8300000, guid: c5747cbc83962294caac480dd014f898, type: 3}
+  shotVolume: 0.3
   tracerClip: {fileID: 0}
+  tracerVolume: 0.8
   impactClip: {fileID: 0}
+  impactVolume: 1
 --- !u!1 &1913668021
 GameObject:
   m_ObjectHideFlags: 0
@@ -4616,8 +4620,9 @@ MonoBehaviour:
   mouseSensitivity: 120
   minPitch: -20
   maxPitch: 60
+  autoAimRotationSpeed: 10
   cameraTransform: {fileID: 1915597683}
-  defaultDistance: 6
+  defaultDistance: 7
   minDistance: -1
   collisionRadius: 0.3
   collisionOffset: 0.2
