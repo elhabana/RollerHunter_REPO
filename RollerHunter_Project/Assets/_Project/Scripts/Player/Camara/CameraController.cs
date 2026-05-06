@@ -7,6 +7,8 @@ public class CameraController : MonoBehaviour
 
     [Header("Follow")]
     [SerializeField] private float followSpeed = 10f;
+    [SerializeField] private bool snapFollowDuringAutoAim = true;
+    [SerializeField] private float autoAimFollowSpeedMultiplier = 3f;
 
     [Header("Rotation")]
     [SerializeField] private float mouseSensitivity = 120f;
@@ -170,10 +172,20 @@ public class CameraController : MonoBehaviour
         if (target == null)
             return;
 
+        if (isAutoAimControlling && snapFollowDuringAutoAim)
+        {
+            transform.position = target.position;
+            return;
+        }
+
+        float activeFollowSpeed = isAutoAimControlling
+            ? followSpeed * autoAimFollowSpeedMultiplier
+            : followSpeed;
+
         transform.position = Vector3.Lerp(
             transform.position,
             target.position,
-            followSpeed * Time.deltaTime
+            activeFollowSpeed * Time.deltaTime
         );
     }
 

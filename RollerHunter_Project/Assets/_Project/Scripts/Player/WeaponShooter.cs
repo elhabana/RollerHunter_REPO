@@ -34,6 +34,10 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private float autoAimMaxDistance = 40f;
     [SerializeField] private LayerMask enemyLayers;
 
+    public Camera PlayerCamera => playerCamera;
+    public bool HasAutoAimTarget => isAiming && currentAimTarget != null && IsTargetStillValid(currentAimTarget);
+    public Vector3 CurrentAutoAimPoint => HasAutoAimTarget ? GetAimPoint(currentAimTarget) : Vector3.zero;
+
     public event Action<ShotFeedbackData> OnShotFired;
     public event Action<ShotFeedbackData> OnShotHit;
     public event Action<ShotFeedbackData> OnShotMiss;

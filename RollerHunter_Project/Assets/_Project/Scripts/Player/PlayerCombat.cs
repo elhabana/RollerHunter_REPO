@@ -1,19 +1,28 @@
 using UnityEngine;
 
+using UnityEngine.UI;
+
 public class PlayerCombat : MonoBehaviour
 {
+    [Header("References")]
     [SerializeField] private Transform weaponHolder;
+    [SerializeField] private RectTransform freeCrosshair;
+    [SerializeField] private RectTransform autoAimCrosshair;
+    [SerializeField] private RectTransform crosshairCanvasRoot;
 
     private WeaponShooter currentWeapon;
+    private Camera currentCamera;
 
     private void Awake()
     {
         SetupCurrentWeapon();
+        ResolveCrosshairReferences();
     }
 
     private void Update()
     {
         HandleCombatInput();
+        UpdateCrosshairState();
     }
 
     private void SetupCurrentWeapon()
@@ -22,6 +31,29 @@ public class PlayerCombat : MonoBehaviour
             return;
 
         currentWeapon = weaponHolder.GetComponentInChildren<WeaponShooter>();
+
+        if (currentWeapon != null)
+        {
+            currentCamera = currentWeapon.PlayerCamera != null ? currentWeapon.PlayerCamera : Camera.main;
+        }
+    }
+
+    private void ResolveCrosshairReferences()
+    {
+        if (crosshairCanvasRoot == null)
+        {
+            crosshairCanvasRoot = FindRectTransformByName("UIPlayer");
+        }
+
+        if (freeCrosshair == null)
+        {
+            freeCrosshair = FindRectTransformByName("Crosshair");
+        }
+
+        if (autoAimCrosshair == null)
+        {
+            autoAimCrosshair = FindRectTransformByName("CrosshairAutoAim");
+        }
     }
 
     private void HandleCombatInput()
@@ -35,5 +67,68 @@ public class PlayerCombat : MonoBehaviour
         {
             currentWeapon.TryShoot();
         }
+    }
+
+    private void UpdateCrosshairState()
+    {
+        if (currentWeapon == null)
+            return;
+
+        bool shouldUseAutoAimCrosshair = currentWeapon.HasAutoAimTarget && currentCamera != null;
+
+        if (freeCrosshair != null)
+        {
+            freeCrosshair.gameObject.SetActive(!shouldUseAutoAimCrosshair);
+        }
+
+        if (autoAimCrosshair == null)
+            return;
+
+        autoAimCrosshair.gameObject.SetActive(shouldUseAutoAimCrosshair);
+
+        if (!shouldUseAutoAimCrosshair)
+            return;
+
+        Vector3 screenPoint = currentCamera.WorldToScreenPoint(currentWeapon.CurrentAutoAimPoint);
+
+        if (screenPoint.z <= 0f)
+        {
+            autoAimCrosshair.gameObject.SetActive(false);
+
+            if (freeCrosshair != null)
+            {
+                freeCrosshair.gameObject.SetActive(true);
+            }
+
+            return;
+        }
+
+        if (crosshairCanvasRoot != null &&
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                crosshairCanvasRoot,
+                screenPoint,
+                null,
+                out Vector2 localPoint))
+        {
+            autoAimCrosshair.anchoredPosition = localPoint;
+        }
+    }
+
+    private RectTransform FindRectTransformByName(string objectName)
+    {
+        RectTransform[] rectTransforms = FindObjectsByType<RectTransform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None
+        );
+
+        for (int i = 0; i < rectTransforms.Length; i++)
+        {
+            if (rectTransforms[i] != null && rectTransforms[i].name == objectName)
+            {
+                return rectTransforms[i];
+            }
+        }
+
+        return null;
     }
 }
