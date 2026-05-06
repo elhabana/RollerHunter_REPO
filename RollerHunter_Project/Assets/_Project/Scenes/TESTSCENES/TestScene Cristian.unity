@@ -513,6 +513,10 @@ MonoBehaviour:
     enemyPrefab: {fileID: 4184257720782084133, guid: 0cd870aa6cc7ea44a8c2ffbadf650c95, type: 3}
     enemyCount: 10
     timeBetweenSpawns: 2
+  - waveName: Wave 4
+    enemyPrefab: {fileID: 4184257720782084133, guid: 0cd870aa6cc7ea44a8c2ffbadf650c95, type: 3}
+    enemyCount: 10
+    timeBetweenSpawns: 2
   spawnPoints:
   - {fileID: 244460235}
   - {fileID: 245024879}
@@ -5502,6 +5506,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerCombat
   weaponHolder: {fileID: 1484806620}
+  freeCrosshair: {fileID: 0}
+  autoAimCrosshair: {fileID: 0}
+  crosshairCanvasRoot: {fileID: 0}
 --- !u!114 &2061397982
 MonoBehaviour:
   m_ObjectHideFlags: 0
