@@ -5204,6 +5204,9 @@ MonoBehaviour:
   collisionLayers:
     serializedVersion: 2
     m_Bits: 128
+  defaultFieldOfView: 60
+  aimFieldOfView: 50
+  aimZoomSpeed: 10
 --- !u!1 &1989540197
 GameObject:
   m_ObjectHideFlags: 0

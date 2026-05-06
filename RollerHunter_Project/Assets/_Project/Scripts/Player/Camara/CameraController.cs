@@ -25,18 +25,35 @@ public class CameraController : MonoBehaviour
     [SerializeField] private float distanceSmoothSpeed = 10f;
     [SerializeField] private LayerMask collisionLayers;
 
+    [Header("Aim Zoom")]
+    [SerializeField] private float defaultFieldOfView = 60f;
+    [SerializeField] private float aimFieldOfView = 52f;
+    [SerializeField] private float aimZoomSpeed = 10f;
+
     private float yaw;
     private float pitch;
     private float currentDistance;
     private bool isAutoAimControlling;
     private Vector3 autoAimWorldPoint;
     private bool isMouseCaptured;
+    private bool isAimZoomActive;
+    private Camera controlledCamera;
 
     private void Start()
     {
         Vector3 currentRotation = transform.eulerAngles;
         yaw = currentRotation.y;
         pitch = currentRotation.x;
+
+        if (cameraTransform != null)
+        {
+            controlledCamera = cameraTransform.GetComponent<Camera>();
+        }
+
+        if (controlledCamera != null)
+        {
+            defaultFieldOfView = controlledCamera.fieldOfView;
+        }
 
         currentDistance = defaultDistance;
         ReleaseMouseCapture();
@@ -48,6 +65,7 @@ public class CameraController : MonoBehaviour
         FollowTarget();
         RotateCamera();
         HandleCameraCollision();
+        UpdateAimZoom();
     }
 
     private void RotateCamera()
@@ -81,6 +99,11 @@ public class CameraController : MonoBehaviour
     public void ClearAutoAimTarget()
     {
         isAutoAimControlling = false;
+    }
+
+    public void SetAimZoom(bool isActive)
+    {
+        isAimZoomActive = isActive;
     }
 
     private void UpdateMouseCapture()
@@ -220,5 +243,18 @@ public class CameraController : MonoBehaviour
         Vector3 localPosition = cameraTransform.localPosition;
         localPosition.z = -currentDistance;
         cameraTransform.localPosition = localPosition;
+    }
+
+    private void UpdateAimZoom()
+    {
+        if (controlledCamera == null)
+            return;
+
+        float targetFieldOfView = isAimZoomActive ? aimFieldOfView : defaultFieldOfView;
+        controlledCamera.fieldOfView = Mathf.Lerp(
+            controlledCamera.fieldOfView,
+            targetFieldOfView,
+            aimZoomSpeed * Time.deltaTime
+        );
     }
 }

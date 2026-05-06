@@ -68,6 +68,11 @@ public class WeaponShooter : MonoBehaviour
     {
         isAiming = aiming;
 
+        if (cameraController != null)
+        {
+            cameraController.SetAimZoom(isAiming);
+        }
+
         if (!isAiming)
         {
             currentAimTarget = null;
