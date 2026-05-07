@@ -7,6 +7,7 @@ public class PlayerMovement : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 14f;
+    [SerializeField] private float pathSpeedMultiplier = 1.2f;
     [SerializeField] private float acceleration = 24f;
     [SerializeField] private float deceleration = 12f;
     [SerializeField] private float directionResponsiveness = 10f;
@@ -20,24 +21,29 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float jumpForce = 7f;
     [SerializeField] private float groundCheckDistance = 1.2f;
     [SerializeField] private LayerMask groundLayer;
+    [SerializeField] private string pathTag = "Caminos";
 
     private Rigidbody rb;
     private Vector2 moveInput;
     private Vector3 moveDirection;
     private bool jumpPressed;
     private bool isGrounded;
+    private bool isOnPath;
+    private bool hasWarnedMissingPathTag;
 
     private bool isAimRotationOverriding;
     private Vector3 aimLookDirection;
     private float aimRotationEndTime;
 
     public bool IsGrounded => isGrounded;
+    public bool IsOnPath => isOnPath;
     public bool HasMoveInput => moveInput.sqrMagnitude > 0.01f;
     public float CurrentPlanarSpeed => GetHorizontalVelocity().magnitude;
     public Vector3 CurrentPlanarVelocity => GetHorizontalVelocity();
 
     private void Awake()
     {
+        NormalizePathTag();
         rb = GetComponent<Rigidbody>();
 
         if (rb != null)
@@ -94,6 +100,7 @@ public class PlayerMovement : MonoBehaviour
         moveDirection = (cameraForward * moveInput.y + cameraRight * moveInput.x).normalized;
         Vector3 currentHorizontalVelocity = GetHorizontalVelocity();
         float controlFactor = isGrounded ? 1f : airControlPercent;
+        float currentMoveSpeed = isOnPath ? moveSpeed * pathSpeedMultiplier : moveSpeed;
         Vector3 newHorizontalVelocity;
 
         if (moveDirection.sqrMagnitude < 0.001f)
@@ -107,7 +114,7 @@ public class PlayerMovement : MonoBehaviour
         else
         {
             float currentSpeed = currentHorizontalVelocity.magnitude;
-            float speedRatio = moveSpeed > 0.01f ? Mathf.Clamp01(currentSpeed / moveSpeed) : 0f;
+            float speedRatio = currentMoveSpeed > 0.01f ? Mathf.Clamp01(currentSpeed / currentMoveSpeed) : 0f;
             float steeringResponsiveness = Mathf.Lerp(
                 directionResponsiveness,
                 highSpeedTurnResponsiveness,
@@ -127,7 +134,7 @@ public class PlayerMovement : MonoBehaviour
                 steeringResponsiveness * reverseFactor * controlFactor * Time.fixedDeltaTime
             ).normalized;
 
-            float targetSpeed = moveSpeed * moveInput.magnitude;
+            float targetSpeed = currentMoveSpeed * moveInput.magnitude;
             float speedStep = acceleration * controlFactor * Time.fixedDeltaTime;
             float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, speedStep);
 
@@ -218,16 +225,52 @@ public class PlayerMovement : MonoBehaviour
 
     private void CheckGround()
     {
-        isGrounded = Physics.Raycast(
+        if (Physics.Raycast(
             transform.position,
             Vector3.down,
+            out RaycastHit hit,
             groundCheckDistance,
-            groundLayer
-        );
+            groundLayer))
+        {
+            isGrounded = true;
+            isOnPath = HasPathTag(hit.collider);
+            return;
+        }
+
+        isGrounded = false;
+        isOnPath = false;
     }
 
     private Vector3 GetHorizontalVelocity()
     {
         return new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+    }
+
+    private bool HasPathTag(Collider hitCollider)
+    {
+        if (hitCollider == null || string.IsNullOrWhiteSpace(pathTag))
+            return false;
+
+        string colliderTag = hitCollider.tag;
+        bool hasPathSurface = colliderTag == pathTag;
+
+        if (!hasPathSurface && !hasWarnedMissingPathTag && pathTag != "Caminos" && colliderTag == "Caminos")
+        {
+            Debug.LogWarning(
+                "El componente PlayerMovement tenia guardado el tag '" + pathTag +
+                "'. Se ha detectado la superficie con tag 'Caminos'. Revisa el Inspector si quieres dejarlo actualizado."
+            );
+            hasWarnedMissingPathTag = true;
+        }
+
+        return hasPathSurface;
+    }
+
+    private void NormalizePathTag()
+    {
+        if (string.IsNullOrWhiteSpace(pathTag) || pathTag == "camino" || pathTag == "caminos")
+        {
+            pathTag = "Caminos";
+        }
     }
 }

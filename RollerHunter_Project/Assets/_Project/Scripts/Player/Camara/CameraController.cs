@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class CameraController : MonoBehaviour
 {
+    public static bool CaptureMouseOnNextSceneLoad { get; set; }
+
     [Header("Target")]
     [SerializeField] private Transform target;
 
@@ -56,7 +58,16 @@ public class CameraController : MonoBehaviour
         }
 
         currentDistance = defaultDistance;
-        ReleaseMouseCapture();
+
+        if (CaptureMouseOnNextSceneLoad)
+        {
+            CaptureMouseOnNextSceneLoad = false;
+            CaptureMouse();
+        }
+        else
+        {
+            ReleaseMouseCapture();
+        }
     }
 
     private void LateUpdate()

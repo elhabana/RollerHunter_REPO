@@ -1,27 +1,26 @@
 using UnityEngine;
-using UnityEngine.UI;
 
 public class EnemyHealthBarUI : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private EnemyHealth enemyHealth;
+    [SerializeField] private Transform barRoot;
+    [SerializeField] private Transform fillTransform;
+    [SerializeField] private Renderer fillRenderer;
 
-    [Header("Layout")]
-    [SerializeField] private Vector3 worldOffset = new Vector3(0f, 2f, 0f);
-    [SerializeField] private Vector2 barSize = new Vector2(1.4f, 0.18f);
+    [Header("Behavior")]
     [SerializeField] private float hideDelay = 1.4f;
 
     [Header("Colors")]
-    [SerializeField] private Color backgroundColor = new Color(0f, 0f, 0f, 0.75f);
     [SerializeField] private Color highHealthColor = Color.green;
     [SerializeField] private Color mediumHealthColor = Color.yellow;
     [SerializeField] private Color lowHealthColor = Color.red;
 
-    private Transform barRoot;
-    private Image fillImage;
-    private RectTransform fillRect;
+    private Vector3 initialFillScale;
+    private Vector3 initialFillLocalPosition;
     private float visibleUntilTime;
     private Camera targetCamera;
+    private bool hasTakenDamage;
 
     private void Awake()
     {
@@ -30,7 +29,13 @@ public class EnemyHealthBarUI : MonoBehaviour
             enemyHealth = GetComponent<EnemyHealth>();
         }
 
-        BuildRuntimeBar();
+        if (fillTransform != null)
+        {
+            initialFillScale = fillTransform.localScale;
+            initialFillLocalPosition = fillTransform.localPosition;
+        }
+
+        ApplyColors();
         SetBarVisible(false);
     }
 
@@ -49,6 +54,8 @@ public class EnemyHealthBarUI : MonoBehaviour
         {
             UpdateHealthBar(enemyHealth.CurrentHealth, enemyHealth.MaxHealth);
         }
+
+        SetBarVisible(false);
     }
 
     private void LateUpdate()
@@ -56,13 +63,11 @@ public class EnemyHealthBarUI : MonoBehaviour
         if (barRoot == null)
             return;
 
-        barRoot.position = transform.position + worldOffset;
-
         RefreshTargetCamera();
 
         if (targetCamera != null)
         {
-            barRoot.rotation = Quaternion.LookRotation(barRoot.position - targetCamera.transform.position);
+            barRoot.forward = targetCamera.transform.forward;
         }
 
         if (barRoot.gameObject.activeSelf &&
@@ -83,75 +88,36 @@ public class EnemyHealthBarUI : MonoBehaviour
         enemyHealth.OnDamaged -= ShowBar;
     }
 
-    private void BuildRuntimeBar()
-    {
-        GameObject rootObject = new GameObject("RuntimeEnemyHealthBar");
-        rootObject.layer = gameObject.layer;
-        rootObject.transform.SetParent(transform, false);
-        rootObject.transform.localPosition = worldOffset;
-        barRoot = rootObject.transform;
-
-        Canvas canvas = rootObject.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.WorldSpace;
-        canvas.overrideSorting = true;
-        canvas.sortingOrder = 50;
-
-        CanvasScaler scaler = rootObject.AddComponent<CanvasScaler>();
-        scaler.dynamicPixelsPerUnit = 10f;
-
-        rootObject.AddComponent<GraphicRaycaster>();
-
-        RectTransform rootRect = rootObject.GetComponent<RectTransform>();
-        rootRect.sizeDelta = barSize;
-
-        GameObject backgroundObject = new GameObject("Background");
-        backgroundObject.transform.SetParent(rootObject.transform, false);
-        Image backgroundImage = backgroundObject.AddComponent<Image>();
-        backgroundImage.color = backgroundColor;
-
-        RectTransform backgroundRect = backgroundObject.GetComponent<RectTransform>();
-        backgroundRect.anchorMin = Vector2.zero;
-        backgroundRect.anchorMax = Vector2.one;
-        backgroundRect.offsetMin = Vector2.zero;
-        backgroundRect.offsetMax = Vector2.zero;
-
-        GameObject fillObject = new GameObject("Fill");
-        fillObject.transform.SetParent(backgroundObject.transform, false);
-        fillImage = fillObject.AddComponent<Image>();
-        fillImage.color = highHealthColor;
-        fillRect = fillObject.GetComponent<RectTransform>();
-        fillRect.anchorMin = Vector2.zero;
-        fillRect.anchorMax = new Vector2(1f, 1f);
-        fillRect.pivot = new Vector2(0f, 0.5f);
-        fillRect.offsetMin = new Vector2(0.03f, 0.03f);
-        fillRect.offsetMax = new Vector2(-0.03f, -0.03f);
-    }
-
     private void UpdateHealthBar(float currentHealth, float maxHealth)
     {
-        if (fillImage == null || fillRect == null || maxHealth <= 0f)
+        if (fillTransform == null || maxHealth <= 0f)
             return;
 
-        float healthPercent = Mathf.Clamp01(currentHealth / maxHealth);
-        fillRect.anchorMax = new Vector2(healthPercent, 1f);
+        hasTakenDamage = currentHealth < maxHealth;
 
-        if (healthPercent > 0.5f)
+        float healthPercent = Mathf.Clamp01(currentHealth / maxHealth);
+        float fillWidth = Mathf.Max(initialFillScale.x * healthPercent, 0.001f);
+        float leftEdgeX = initialFillLocalPosition.x - (initialFillScale.x * 0.5f);
+
+        Vector3 newScale = initialFillScale;
+        newScale.x = fillWidth;
+        fillTransform.localScale = newScale;
+
+        Vector3 newLocalPosition = initialFillLocalPosition;
+        newLocalPosition.x = leftEdgeX + (fillWidth * 0.5f);
+        fillTransform.localPosition = newLocalPosition;
+
+        ApplyFillColor(healthPercent);
+
+        if (!hasTakenDamage)
         {
-            fillImage.color = highHealthColor;
-        }
-        else if (healthPercent > 0.2f)
-        {
-            fillImage.color = mediumHealthColor;
-        }
-        else
-        {
-            fillImage.color = lowHealthColor;
+            SetBarVisible(false);
         }
     }
 
     private void ShowBar()
     {
-        if (enemyHealth == null || enemyHealth.IsDead)
+        if (enemyHealth == null || enemyHealth.IsDead || !hasTakenDamage)
             return;
 
         visibleUntilTime = Time.time + hideDelay;
@@ -164,6 +130,33 @@ public class EnemyHealthBarUI : MonoBehaviour
             return;
 
         barRoot.gameObject.SetActive(isVisible);
+    }
+
+    private void ApplyColors()
+    {
+        if (fillRenderer != null)
+        {
+            fillRenderer.material.color = highHealthColor;
+        }
+    }
+
+    private void ApplyFillColor(float healthPercent)
+    {
+        if (fillRenderer == null)
+            return;
+
+        if (healthPercent > 0.5f)
+        {
+            fillRenderer.material.color = highHealthColor;
+        }
+        else if (healthPercent > 0.2f)
+        {
+            fillRenderer.material.color = mediumHealthColor;
+        }
+        else
+        {
+            fillRenderer.material.color = lowHealthColor;
+        }
     }
 
     private void RefreshTargetCamera()

@@ -12,6 +12,7 @@ public class PlayerCombat : MonoBehaviour
 
     private WeaponShooter currentWeapon;
     private Camera currentCamera;
+    private bool ignoreFirstLeftClick = true;
 
     private void Awake()
     {
@@ -65,6 +66,12 @@ public class PlayerCombat : MonoBehaviour
 
         if (Input.GetMouseButtonDown(0))
         {
+            if (ignoreFirstLeftClick)
+            {
+                ignoreFirstLeftClick = false;
+                return;
+            }
+
             currentWeapon.TryShoot();
         }
     }
