@@ -5230,6 +5230,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 6
       objectReference: {fileID: 0}
+    - target: {fileID: -8990522039789318084, guid: f80b63887a6b67e4cbe0e1217c2015ab, type: 3}
+      propertyPath: m_TagString
+      value: Caminos
+      objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f80b63887a6b67e4cbe0e1217c2015ab, type: 3}
       propertyPath: m_LocalScale.x
       value: 3
