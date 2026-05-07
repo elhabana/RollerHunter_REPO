@@ -10,11 +10,18 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public float MaxHealth => maxHealth;
     public bool IsDead { get; private set; }
 
+    public event Action<float, float> OnHealthChanged;
+    public event Action OnDamaged;
     public event Action<EnemyHealth> OnEnemyDied;
 
     private void Awake()
     {
         CurrentHealth = maxHealth;
+
+        if (GetComponent<EnemyHealthBarUI>() == null)
+        {
+            gameObject.AddComponent<EnemyHealthBarUI>();
+        }
     }
 
     public void TakeDamage(float amount)
@@ -22,7 +29,9 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         if (IsDead || amount <= 0f)
             return;
 
-        CurrentHealth -= amount;
+        CurrentHealth = Mathf.Max(CurrentHealth - amount, 0f);
+        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+        OnDamaged?.Invoke();
 
         Debug.Log(gameObject.name + " recibe " + amount + " de dano. Vida restante: " + CurrentHealth);
 

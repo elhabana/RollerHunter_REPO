@@ -213,6 +213,7 @@ GameObject:
   - component: {fileID: 4235015921809850365}
   - component: {fileID: 7926072433447529527}
   - component: {fileID: 878593329327763487}
+  - component: {fileID: 1923784835447293762}
   m_Layer: 8
   m_Name: Enemy
   m_TagString: Untagged
@@ -377,6 +378,10 @@ MonoBehaviour:
   stopDistance: 1
   navMeshRecoveryRadius: 1.5
   rotationSpeed: 8
+  roamWhenIdle: 1
+  roamRadius: 12
+  roamArrivalDistance: 1
+  roamPauseRange: {x: 0.5, y: 1.5}
 --- !u!195 &878593329327763487
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -399,6 +404,26 @@ NavMeshAgent:
   m_BaseOffset: 1
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
+--- !u!114 &1923784835447293762
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4184257720782084133}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c139fd6158f40d7aa697ec9e7f7f706, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyHealthBarUI
+  enemyHealth: {fileID: 4235015921809850365}
+  worldOffset: {x: 0, y: 2, z: 0}
+  barSize: {x: 1.5, y: 0.2}
+  hideDelay: 1.4
+  backgroundColor: {r: 0, g: 0, b: 0, a: 0.75}
+  highHealthColor: {r: 0, g: 1, b: 0, a: 1}
+  mediumHealthColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  lowHealthColor: {r: 1, g: 0, b: 0, a: 1}
 --- !u!1 &8497256041936461457
 GameObject:
   m_ObjectHideFlags: 0
