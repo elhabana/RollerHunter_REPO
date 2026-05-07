@@ -192,7 +192,7 @@ MonoBehaviour:
     m_Value: 0
   intensity:
     m_OverrideState: 1
-    m_Value: 0.317
+    m_Value: 0.15
   response:
     m_OverrideState: 1
     m_Value: 0.8
