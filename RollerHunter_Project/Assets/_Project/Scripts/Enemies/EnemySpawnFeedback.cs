@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class EnemySpawnFeedback : MonoBehaviour
@@ -96,5 +97,30 @@ public class EnemySpawnFeedback : MonoBehaviour
     private void OnValidate()
     {
         spawnVfxLifetime = Mathf.Max(0f, spawnVfxLifetime);
+    }
+
+    public IEnumerator WarmupAsync()
+    {
+        if (spawnClip != null && spawnClip.loadState == AudioDataLoadState.Unloaded)
+        {
+            spawnClip.LoadAudioData();
+
+            while (spawnClip.loadState == AudioDataLoadState.Loading)
+            {
+                yield return null;
+            }
+        }
+
+        if (spawnVfxPrefab == null)
+            yield break;
+
+        GameObject warmupInstance = Instantiate(
+            spawnVfxPrefab,
+            new Vector3(0f, -10000f, 0f),
+            Quaternion.identity);
+
+        warmupInstance.SetActive(false);
+        yield return null;
+        Destroy(warmupInstance);
     }
 }

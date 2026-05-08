@@ -33,8 +33,6 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
         OnDamaged?.Invoke();
 
-        Debug.Log(gameObject.name + " recibe " + amount + " de dano. Vida restante: " + CurrentHealth);
-
         if (CurrentHealth <= 0f)
         {
             Die();
@@ -47,7 +45,6 @@ public class EnemyHealth : MonoBehaviour, IDamageable
             return;
 
         IsDead = true;
-        Debug.Log(gameObject.name + " ha muerto");
         OnEnemyDied?.Invoke(this);
         Destroy(gameObject);
     }

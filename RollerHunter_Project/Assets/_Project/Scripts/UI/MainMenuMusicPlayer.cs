@@ -10,6 +10,10 @@ public class MainMenuMusicPlayer : MonoBehaviour
     [SerializeField] [Range(0f, 1f)] private float musicVolume = 0.6f;
     [SerializeField] private bool loop = true;
     [SerializeField] private bool playOnStart = true;
+    [SerializeField] private float fadeDuration = 1f;
+
+    private Coroutine fadeCoroutine;
+    private float currentTargetVolume;
 
     private void Awake()
     {
@@ -24,34 +28,36 @@ public class MainMenuMusicPlayer : MonoBehaviour
         audioSource.playOnAwake = false;
         audioSource.loop = loop;
         audioSource.spatialBlend = 0f;
-        audioSource.volume = musicVolume;
+        audioSource.volume = 0f;
+        currentTargetVolume = musicVolume;
     }
 
     private void Start()
     {
         if (playOnStart)
         {
-            PlayMusic();
+            FadeToConfiguredClip();
         }
     }
 
     public void PlayMusic()
     {
-        if (audioSource == null || musicClip == null)
-            return;
+        PlayClip(musicClip, musicVolume, false);
+    }
 
-        if (audioSource.clip != musicClip)
-        {
-            audioSource.clip = musicClip;
-        }
+    public void FadeToConfiguredClip()
+    {
+        FadeToClip(musicClip, musicVolume);
+    }
 
-        audioSource.loop = loop;
-        audioSource.volume = musicVolume;
+    public void FadeToClip(AudioClip newClip)
+    {
+        FadeToClip(newClip, musicVolume);
+    }
 
-        if (!audioSource.isPlaying)
-        {
-            audioSource.Play();
-        }
+    public void FadeToClip(AudioClip newClip, float targetVolume)
+    {
+        PlayClip(newClip, Mathf.Clamp01(targetVolume), true);
     }
 
     public void StopMusic()
@@ -59,6 +65,72 @@ public class MainMenuMusicPlayer : MonoBehaviour
         if (audioSource == null)
             return;
 
+        if (fadeCoroutine != null)
+        {
+            StopCoroutine(fadeCoroutine);
+            fadeCoroutine = null;
+        }
+
         audioSource.Stop();
+        audioSource.clip = null;
+        audioSource.volume = 0f;
+    }
+
+    private void PlayClip(AudioClip clipToPlay, float targetVolume, bool useFade)
+    {
+        if (audioSource == null || clipToPlay == null)
+            return;
+
+        currentTargetVolume = Mathf.Clamp01(targetVolume);
+
+        if (fadeCoroutine != null)
+        {
+            StopCoroutine(fadeCoroutine);
+        }
+
+        if (!useFade || fadeDuration <= 0f)
+        {
+            audioSource.Stop();
+            audioSource.clip = clipToPlay;
+            audioSource.loop = loop;
+            audioSource.volume = currentTargetVolume;
+            audioSource.Play();
+            fadeCoroutine = null;
+            return;
+        }
+
+        fadeCoroutine = StartCoroutine(FadeToClipCoroutine(clipToPlay));
+    }
+
+    private System.Collections.IEnumerator FadeToClipCoroutine(AudioClip nextClip)
+    {
+        if (audioSource.isPlaying && audioSource.volume > 0f)
+        {
+            yield return FadeVolume(audioSource.volume, 0f);
+        }
+
+        audioSource.Stop();
+        audioSource.clip = nextClip;
+        audioSource.loop = loop;
+        audioSource.volume = 0f;
+        audioSource.Play();
+
+        yield return FadeVolume(0f, currentTargetVolume);
+        fadeCoroutine = null;
+    }
+
+    private System.Collections.IEnumerator FadeVolume(float from, float to)
+    {
+        float elapsed = 0f;
+
+        while (elapsed < fadeDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / fadeDuration);
+            audioSource.volume = Mathf.Lerp(from, to, t);
+            yield return null;
+        }
+
+        audioSource.volume = to;
     }
 }

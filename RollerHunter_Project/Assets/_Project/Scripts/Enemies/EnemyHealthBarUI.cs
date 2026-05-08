@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class EnemyHealthBarUI : MonoBehaviour
 {
+    private static readonly int BaseColorShaderProperty = Shader.PropertyToID("_BaseColor");
+    private static readonly int ColorShaderProperty = Shader.PropertyToID("_Color");
+
     [Header("References")]
     [SerializeField] private EnemyHealth enemyHealth;
     [SerializeField] private Transform barRoot;
@@ -21,6 +24,8 @@ public class EnemyHealthBarUI : MonoBehaviour
     private float visibleUntilTime;
     private Camera targetCamera;
     private bool hasTakenDamage;
+    private MaterialPropertyBlock fillPropertyBlock;
+    private float nextCameraRefreshTime;
 
     private void Awake()
     {
@@ -33,6 +38,11 @@ public class EnemyHealthBarUI : MonoBehaviour
         {
             initialFillScale = fillTransform.localScale;
             initialFillLocalPosition = fillTransform.localPosition;
+        }
+
+        if (fillRenderer != null)
+        {
+            fillPropertyBlock = new MaterialPropertyBlock();
         }
 
         ApplyColors();
@@ -134,28 +144,22 @@ public class EnemyHealthBarUI : MonoBehaviour
 
     private void ApplyColors()
     {
-        if (fillRenderer != null)
-        {
-            fillRenderer.material.color = highHealthColor;
-        }
+        ApplyColor(highHealthColor);
     }
 
     private void ApplyFillColor(float healthPercent)
     {
-        if (fillRenderer == null)
-            return;
-
         if (healthPercent > 0.5f)
         {
-            fillRenderer.material.color = highHealthColor;
+            ApplyColor(highHealthColor);
         }
         else if (healthPercent > 0.2f)
         {
-            fillRenderer.material.color = mediumHealthColor;
+            ApplyColor(mediumHealthColor);
         }
         else
         {
-            fillRenderer.material.color = lowHealthColor;
+            ApplyColor(lowHealthColor);
         }
     }
 
@@ -163,6 +167,11 @@ public class EnemyHealthBarUI : MonoBehaviour
     {
         if (targetCamera != null && targetCamera.isActiveAndEnabled)
             return;
+
+        if (Time.unscaledTime < nextCameraRefreshTime)
+            return;
+
+        nextCameraRefreshTime = Time.unscaledTime + 0.5f;
 
         CameraController playerCameraController = FindFirstObjectByType<CameraController>();
 
@@ -192,5 +201,21 @@ public class EnemyHealthBarUI : MonoBehaviour
                 return;
             }
         }
+    }
+
+    private void ApplyColor(Color color)
+    {
+        if (fillRenderer == null)
+            return;
+
+        if (fillPropertyBlock == null)
+        {
+            fillPropertyBlock = new MaterialPropertyBlock();
+        }
+
+        fillRenderer.GetPropertyBlock(fillPropertyBlock);
+        fillPropertyBlock.SetColor(BaseColorShaderProperty, color);
+        fillPropertyBlock.SetColor(ColorShaderProperty, color);
+        fillRenderer.SetPropertyBlock(fillPropertyBlock);
     }
 }

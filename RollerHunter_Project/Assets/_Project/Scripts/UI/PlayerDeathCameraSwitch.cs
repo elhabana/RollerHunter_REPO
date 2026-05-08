@@ -6,6 +6,19 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
     [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private GameObject gameplayCamera;
     [SerializeField] private GameObject deadCamera;
+    [SerializeField] private MainMenuMusicPlayer musicPlayer;
+
+    [Header("Audio")]
+    [SerializeField] private AudioClip deadCameraMusicClip;
+    [SerializeField] [Range(0f, 1f)] private float deadCameraMusicVolume = 0.2f;
+
+    private void Awake()
+    {
+        if (musicPlayer == null)
+        {
+            musicPlayer = FindFirstObjectByType<MainMenuMusicPlayer>();
+        }
+    }
 
     private void Start()
     {
@@ -46,6 +59,11 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
         if (deadCamera != null)
         {
             deadCamera.SetActive(true);
+        }
+
+        if (musicPlayer != null && deadCameraMusicClip != null)
+        {
+            musicPlayer.FadeToClip(deadCameraMusicClip, deadCameraMusicVolume);
         }
 
         Cursor.lockState = CursorLockMode.None;

@@ -33,6 +33,7 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private float autoAimRadius = 20f;
     [SerializeField] private float autoAimMaxDistance = 40f;
     [SerializeField] private LayerMask enemyLayers;
+    [SerializeField] private bool showDebugShots;
 
     public Camera PlayerCamera => playerCamera;
     public bool HasAutoAimTarget => isAiming && currentAimTarget != null && IsTargetStillValid(currentAimTarget);
@@ -45,6 +46,8 @@ public class WeaponShooter : MonoBehaviour
     private float nextFireTime;
     private bool isAiming;
     private Transform currentAimTarget;
+    private readonly Collider[] autoAimHitsBuffer = new Collider[32];
+    private readonly Dictionary<Transform, Transform> aimPointCache = new Dictionary<Transform, Transform>();
 
     private void Awake()
     {
@@ -111,7 +114,7 @@ public class WeaponShooter : MonoBehaviour
                 QueryTriggerInteraction.Ignore))
             {
                 Transform targetRoot = ResolveTargetRoot(aimedHit.collider);
-                bool damageApplied = TryApplyDamage(aimedHit.collider);
+                TryApplyDamage(aimedHit.collider);
                 shotData = BuildShotFeedbackData(
                     aimedHit.point,
                     (aimedHit.point - ResolveShotOrigin()).normalized,
@@ -121,13 +124,7 @@ public class WeaponShooter : MonoBehaviour
                     aimedHit.collider
                 );
                 NotifyShot(shotData);
-
-                if (!damageApplied)
-                {
-                    Debug.Log("Bloqueado por: " + aimedHit.collider.name);
-                }
-
-                Debug.DrawRay(playerCamera.transform.position, aimDirection * aimedHit.distance, Color.red, 1f);
+                DrawDebugShot(playerCamera.transform.position, aimDirection, aimedHit.distance, Color.red);
             }
             else
             {
@@ -142,7 +139,7 @@ public class WeaponShooter : MonoBehaviour
                     null
                 );
                 NotifyShot(shotData);
-                Debug.DrawRay(playerCamera.transform.position, aimDirection * aimDistance, Color.yellow, 1f);
+                DrawDebugShot(playerCamera.transform.position, aimDirection, aimDistance, Color.yellow);
             }
 
             return;
@@ -161,7 +158,7 @@ public class WeaponShooter : MonoBehaviour
 
         if (Physics.Raycast(ray, out RaycastHit hit, shootDistance, hitLayers, QueryTriggerInteraction.Ignore))
         {
-            bool damageApplied = TryApplyDamage(hit.collider);
+            TryApplyDamage(hit.collider);
             shotData = BuildShotFeedbackData(
                 hit.point,
                 (hit.point - ResolveShotOrigin()).normalized,
@@ -171,9 +168,7 @@ public class WeaponShooter : MonoBehaviour
                 hit.collider
             );
             NotifyShot(shotData);
-
-            Debug.DrawRay(ray.origin, ray.direction * hit.distance, Color.red, 1f);
-            Debug.Log("He golpeado: " + hit.collider.name);
+            DrawDebugShot(ray.origin, ray.direction, hit.distance, Color.red);
         }
         else
         {
@@ -188,9 +183,7 @@ public class WeaponShooter : MonoBehaviour
                 null
             );
             NotifyShot(shotData);
-
-            Debug.DrawRay(ray.origin, ray.direction * shootDistance, Color.green, 1f);
-            Debug.Log("No he golpeado nada");
+            DrawDebugShot(ray.origin, ray.direction, shootDistance, Color.green);
         }
     }
 
@@ -231,9 +224,10 @@ public class WeaponShooter : MonoBehaviour
 
     private Transform FindBestAimTarget()
     {
-        Collider[] hits = Physics.OverlapSphere(
+        int hitCount = Physics.OverlapSphereNonAlloc(
             playerMovement.transform.position,
             autoAimRadius,
+            autoAimHitsBuffer,
             enemyLayers,
             QueryTriggerInteraction.Ignore
         );
@@ -242,9 +236,14 @@ public class WeaponShooter : MonoBehaviour
         Transform bestTarget = null;
         float bestScore = float.MaxValue;
 
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < hitCount; i++)
         {
-            Transform rootTarget = ResolveTargetRoot(hits[i]);
+            Collider hit = autoAimHitsBuffer[i];
+
+            if (hit == null)
+                continue;
+
+            Transform rootTarget = ResolveTargetRoot(hit);
 
             if (rootTarget == null || !evaluatedTargets.Add(rootTarget))
                 continue;
@@ -294,12 +293,26 @@ public class WeaponShooter : MonoBehaviour
 
     private Vector3 GetAimPoint(Transform target)
     {
+        if (target == null)
+            return Vector3.zero;
+
+        if (aimPointCache.TryGetValue(target, out Transform cachedAimPoint))
+        {
+            if (cachedAimPoint != null)
+            {
+                return cachedAimPoint.position;
+            }
+
+            aimPointCache.Remove(target);
+        }
+
         foreach (Transform child in target.GetComponentsInChildren<Transform>(true))
         {
-            if (child.name == "aimpoint")
-            {
-                return child.position;
-            }
+            if (!child.name.Equals("aimpoint", System.StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            aimPointCache[target] = child;
+            return child.position;
         }
 
         return target.position;
@@ -390,17 +403,9 @@ public class WeaponShooter : MonoBehaviour
         IDamageable damageable = ResolveDamageable(sourceCollider);
 
         if (damageable == null)
-        {
-            Debug.Log("El collider golpeado no tiene IDamageable ni en padre");
             return false;
-        }
 
         damageable.TakeDamage(damage);
-
-        if (damageable is MonoBehaviour behaviour)
-        {
-            Debug.Log("Dano aplicado a: " + behaviour.gameObject.name);
-        }
 
         return true;
     }
@@ -413,11 +418,6 @@ public class WeaponShooter : MonoBehaviour
             return;
 
         damageable.TakeDamage(damage);
-
-        if (damageable is MonoBehaviour behaviour)
-        {
-            Debug.Log("Dano directo al objetivo fijado: " + behaviour.gameObject.name);
-        }
     }
 
     private IDamageable ResolveDamageable(Component source)
@@ -431,5 +431,13 @@ public class WeaponShooter : MonoBehaviour
         }
 
         return source.GetComponentInParent<IDamageable>();
+    }
+
+    private void DrawDebugShot(Vector3 origin, Vector3 direction, float distance, Color color)
+    {
+        if (!showDebugShots)
+            return;
+
+        Debug.DrawRay(origin, direction * distance, color, 1f);
     }
 }

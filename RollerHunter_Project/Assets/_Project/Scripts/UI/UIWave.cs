@@ -8,6 +8,8 @@ public class UIWave : MonoBehaviour
     [SerializeField] private TMP_Text waveText;
     [SerializeField] private TMP_Text timerText;
 
+    private int lastDisplayedSeconds = int.MinValue;
+
     private void Start()
     {
         if (root != null)
@@ -18,6 +20,8 @@ public class UIWave : MonoBehaviour
 
     public void ShowWave(int waveNumber)
     {
+        lastDisplayedSeconds = int.MinValue;
+
         if (root != null)
         {
             root.SetActive(true);
@@ -31,14 +35,23 @@ public class UIWave : MonoBehaviour
 
     public void SetTimer(float timeLeft)
     {
+        int secondsLeft = Mathf.CeilToInt(timeLeft);
+
+        if (secondsLeft == lastDisplayedSeconds)
+            return;
+
+        lastDisplayedSeconds = secondsLeft;
+
         if (timerText != null)
         {
-            timerText.text = Mathf.CeilToInt(timeLeft).ToString();
+            timerText.text = secondsLeft.ToString();
         }
     }
 
     public void HideWaveUI()
     {
+        lastDisplayedSeconds = int.MinValue;
+
         if (root != null)
         {
             root.SetActive(false);
