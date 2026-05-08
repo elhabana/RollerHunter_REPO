@@ -20,6 +20,7 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private PlayerMovement playerMovement;
     [SerializeField] private Transform firePoint;
     [SerializeField] private CameraController cameraController;
+    [SerializeField] private WeaponConfig weaponConfig;
 
     [Header("Shooting")]
     [SerializeField] private float damage = 10f;
@@ -55,6 +56,8 @@ public class WeaponShooter : MonoBehaviour
 
     private void Awake()
     {
+        ApplyConfigIfAssigned();
+
         if (firePoint == null)
         {
             firePoint = transform;
@@ -64,6 +67,11 @@ public class WeaponShooter : MonoBehaviour
         {
             cameraController = playerCamera.GetComponentInParent<CameraController>();
         }
+    }
+
+    private void OnValidate()
+    {
+        ApplyConfigIfAssigned();
     }
 
     private void Update()
@@ -484,5 +492,23 @@ public class WeaponShooter : MonoBehaviour
             return;
 
         Debug.DrawRay(origin, direction * distance, color, 1f);
+    }
+
+    private void ApplyConfigIfAssigned()
+    {
+        if (weaponConfig == null)
+            return;
+
+        damage = weaponConfig.damage;
+        fireRate = weaponConfig.fireRate;
+        shootDistance = weaponConfig.shootDistance;
+        aimPriorityDuration = weaponConfig.aimPriorityDuration;
+        recoilImpulse = weaponConfig.recoilImpulse;
+        autoAimRadius = weaponConfig.autoAimRadius;
+        autoAimMaxDistance = weaponConfig.autoAimMaxDistance;
+        autoAimMinDistance = weaponConfig.autoAimMinDistance;
+        autoAimDistanceWeight = weaponConfig.autoAimDistanceWeight;
+        autoAimLowHealthWeight = weaponConfig.autoAimLowHealthWeight;
+        autoAimScreenCenterWeight = weaponConfig.autoAimScreenCenterWeight;
     }
 }

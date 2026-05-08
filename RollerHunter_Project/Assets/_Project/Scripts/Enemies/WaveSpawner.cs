@@ -6,6 +6,9 @@ using UnityEngine.AI;
 
 public class WaveSpawner : MonoBehaviour
 {
+    private const float TransitionSceneLoadShare = 0.65f;
+    private const float WarmupCompletionTarget = 0.95f;
+
     public struct EnemySpawnData
     {
         public GameObject EnemyInstance;
@@ -26,6 +29,7 @@ public class WaveSpawner : MonoBehaviour
 
     [Header("Waves")]
     [SerializeField] private Wave[] waves;
+    [SerializeField] private WaveSetConfig waveSetConfig;
 
     [Header("Spawn Points")]
     [SerializeField] private SpawnPoint[] spawnPoints;
@@ -53,6 +57,11 @@ public class WaveSpawner : MonoBehaviour
     private int currentWaveIndex;
     private bool isWaveRunning;
 
+    private void Awake()
+    {
+        ApplyConfigIfAssigned();
+    }
+
     private IEnumerator Start()
     {
         if (spawnFeedback == null)
@@ -65,6 +74,8 @@ public class WaveSpawner : MonoBehaviour
             musicPlayer = FindFirstObjectByType<MainMenuMusicPlayer>();
         }
 
+        loadingPanel = UILoading.ResolveActiveInstance() ?? loadingPanel;
+
         if (loadingPanel == null)
         {
             loadingPanel = FindFirstObjectByType<UILoading>();
@@ -72,10 +83,27 @@ public class WaveSpawner : MonoBehaviour
 
         if (loadingPanel != null)
         {
-            loadingPanel.Show();
+            bool continuingSceneTransition = loadingPanel.IsPersistentTransitionInstance;
+
+            if (continuingSceneTransition)
+            {
+                loadingPanel.UpdateMessage("Cargando...");
+            }
+            else
+            {
+                loadingPanel.Show();
+            }
+
             yield return StartupWarmupCoroutine();
             yield return FinishLoadingPanelCoroutine();
-            loadingPanel.Hide();
+            if (continuingSceneTransition)
+            {
+                loadingPanel.HideAndReleasePersistentTransition();
+            }
+            else
+            {
+                loadingPanel.Hide();
+            }
         }
 
         if (startFirstWaveOnStart)
@@ -360,25 +388,37 @@ public class WaveSpawner : MonoBehaviour
 
     private IEnumerator StartupWarmupCoroutine()
     {
-        TrySetLoadingProgress(0f);
+        float progressStart = loadingPanel != null && loadingPanel.IsPersistentTransitionInstance
+            ? TransitionSceneLoadShare
+            : 0f;
+
+        float musicProgressEnd = loadingPanel != null && loadingPanel.IsPersistentTransitionInstance
+            ? Mathf.Lerp(TransitionSceneLoadShare, WarmupCompletionTarget, 0.5f)
+            : 0.45f;
+
+        float assetProgressEnd = loadingPanel != null && loadingPanel.IsPersistentTransitionInstance
+            ? WarmupCompletionTarget
+            : 0.9f;
+
+        TrySetLoadingProgress(progressStart);
         yield return null;
 
         if (preloadWaveMusicOnStart)
         {
-            yield return PreloadWaveMusicCoroutine(0, 0f, 0.45f);
+            yield return PreloadWaveMusicCoroutine(0, progressStart, musicProgressEnd);
         }
         else
         {
-            TrySetLoadingProgress(0.45f);
+            TrySetLoadingProgress(musicProgressEnd);
         }
 
         if (warmupWaveAssetsInBackground)
         {
-            yield return WarmupWaveAssetsCoroutine(0, 0.45f, 0.9f);
+            yield return WarmupWaveAssetsCoroutine(0, musicProgressEnd, assetProgressEnd);
         }
         else
         {
-            TrySetLoadingProgress(0.9f);
+            TrySetLoadingProgress(assetProgressEnd);
         }
 
         yield return null;
@@ -460,5 +500,53 @@ public class WaveSpawner : MonoBehaviour
         }
 
         return uniquePrefabs.Count;
+    }
+
+    private void OnValidate()
+    {
+        ApplyConfigIfAssigned();
+    }
+
+    private void ApplyConfigIfAssigned()
+    {
+        if (waveSetConfig == null)
+            return;
+
+        timeBetweenWaves = waveSetConfig.timeBetweenWaves;
+        startFirstWaveOnStart = waveSetConfig.startFirstWaveOnStart;
+        roundMusicVolume = waveSetConfig.roundMusicVolume;
+        preloadWaveMusicOnStart = waveSetConfig.preloadWaveMusicOnStart;
+        warmupWaveAssetsInBackground = waveSetConfig.warmupWaveAssetsInBackground;
+        waves = BuildWavesFromConfig(waveSetConfig);
+    }
+
+    private Wave[] BuildWavesFromConfig(WaveSetConfig config)
+    {
+        if (config == null || config.waves == null)
+            return Array.Empty<Wave>();
+
+        Wave[] convertedWaves = new Wave[config.waves.Length];
+
+        for (int i = 0; i < config.waves.Length; i++)
+        {
+            WaveSetConfig.WaveDefinition definition = config.waves[i];
+
+            if (definition == null)
+            {
+                convertedWaves[i] = null;
+                continue;
+            }
+
+            convertedWaves[i] = new Wave
+            {
+                waveName = definition.waveName,
+                enemyPrefab = definition.enemyPrefab,
+                enemyCount = definition.enemyCount,
+                timeBetweenSpawns = definition.timeBetweenSpawns,
+                musicClip = definition.musicClip
+            };
+        }
+
+        return convertedWaves;
     }
 }

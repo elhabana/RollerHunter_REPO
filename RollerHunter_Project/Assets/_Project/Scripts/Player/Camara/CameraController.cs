@@ -7,6 +7,7 @@ public class CameraController : MonoBehaviour
 
     [Header("Target")]
     [SerializeField] private Transform target;
+    [SerializeField] private CameraConfig cameraConfig;
 
     [Header("Follow")]
     [SerializeField] private float followSpeed = 10f;
@@ -50,6 +51,7 @@ public class CameraController : MonoBehaviour
 
     private void Start()
     {
+        ApplyConfigIfAssigned();
         CacheControlledCamera();
 
         Vector3 currentRotation = transform.eulerAngles;
@@ -78,6 +80,11 @@ public class CameraController : MonoBehaviour
         {
             ReleaseMouseCapture();
         }
+    }
+
+    private void OnValidate()
+    {
+        ApplyConfigIfAssigned();
     }
 
     private void LateUpdate()
@@ -411,5 +418,30 @@ public class CameraController : MonoBehaviour
             targetFieldOfView,
             aimZoomSpeed * Time.deltaTime
         );
+    }
+
+    private void ApplyConfigIfAssigned()
+    {
+        if (cameraConfig == null)
+            return;
+
+        followSpeed = cameraConfig.followSpeed;
+        snapFollowDuringAutoAim = cameraConfig.snapFollowDuringAutoAim;
+        autoAimFollowSpeedMultiplier = cameraConfig.autoAimFollowSpeedMultiplier;
+        mouseSensitivity = cameraConfig.mouseSensitivity;
+        minPitch = cameraConfig.minPitch;
+        maxPitch = cameraConfig.maxPitch;
+        autoAimRotationSpeed = cameraConfig.autoAimRotationSpeed;
+        defaultDistance = cameraConfig.defaultDistance;
+        minDistance = cameraConfig.minDistance;
+        collisionRadius = cameraConfig.collisionRadius;
+        collisionOffset = cameraConfig.collisionOffset;
+        distanceSmoothSpeed = cameraConfig.distanceSmoothSpeed;
+        collisionRetractionSpeed = cameraConfig.collisionRetractionSpeed;
+        useNearClipCollisionCheck = cameraConfig.useNearClipCollisionCheck;
+        nearClipCollisionPadding = cameraConfig.nearClipCollisionPadding;
+        overlapResolutionSteps = cameraConfig.overlapResolutionSteps;
+        aimFieldOfView = cameraConfig.aimFieldOfView;
+        aimZoomSpeed = cameraConfig.aimZoomSpeed;
     }
 }

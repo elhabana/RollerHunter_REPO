@@ -5,6 +5,7 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 {
     [Header("Health")]
     [SerializeField] private float maxHealth = 30f;
+    [SerializeField] private EnemyConfig enemyConfig;
 
     public float CurrentHealth { get; private set; }
     public float MaxHealth => maxHealth;
@@ -16,6 +17,7 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
     private void Awake()
     {
+        ApplyConfigIfAssigned();
         CurrentHealth = maxHealth;
 
         if (GetComponent<EnemyHealthBarUI>() == null)
@@ -47,5 +49,18 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         IsDead = true;
         OnEnemyDied?.Invoke(this);
         Destroy(gameObject);
+    }
+
+    private void OnValidate()
+    {
+        ApplyConfigIfAssigned();
+    }
+
+    private void ApplyConfigIfAssigned()
+    {
+        if (enemyConfig == null)
+            return;
+
+        maxHealth = enemyConfig.maxHealth;
     }
 }

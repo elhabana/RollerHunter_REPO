@@ -11,9 +11,21 @@ public class ProjectileTracerVFX : MonoBehaviour
     private float moveSpeed;
     private float destroyTime = -1f;
     private bool isTravelling;
+    private PooledInstance pooledInstance;
+
+    private void Awake()
+    {
+        pooledInstance = GetComponent<PooledInstance>();
+    }
 
     public void Play(Vector3 startPosition, Vector3 endPosition, float speed, Action arrivalCallback = null)
     {
+        if (pooledInstance == null)
+        {
+            pooledInstance = GetComponent<PooledInstance>();
+        }
+
+        pooledInstance?.CancelScheduledRelease();
         transform.position = startPosition;
         targetPosition = endPosition;
         moveSpeed = speed > 0f ? speed : defaultSpeed;
@@ -34,7 +46,7 @@ public class ProjectileTracerVFX : MonoBehaviour
         {
             if (destroyTime > 0f && Time.time >= destroyTime)
             {
-                Destroy(gameObject);
+                ReleaseOrDestroy();
             }
 
             return;
@@ -53,5 +65,18 @@ public class ProjectileTracerVFX : MonoBehaviour
             onArrived?.Invoke();
             onArrived = null;
         }
+    }
+
+    private void ReleaseOrDestroy()
+    {
+        destroyTime = -1f;
+
+        if (pooledInstance != null)
+        {
+            pooledInstance.ReleaseNow();
+            return;
+        }
+
+        Destroy(gameObject);
     }
 }

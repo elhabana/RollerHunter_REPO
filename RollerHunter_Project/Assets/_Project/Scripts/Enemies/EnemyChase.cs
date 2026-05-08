@@ -7,6 +7,7 @@ public class EnemyChase : MonoBehaviour
     [SerializeField] private EnemyDetection detectionRange;
     [SerializeField] private NavMeshAgent agent;
     [SerializeField] private Rigidbody rb;
+    [SerializeField] private EnemyConfig enemyConfig;
 
     [Header("Chase")]
     [SerializeField] private float updateRate = 0.2f;
@@ -40,6 +41,8 @@ public class EnemyChase : MonoBehaviour
 
     private void Awake()
     {
+        ApplyConfigIfAssigned();
+
         if (agent == null)
         {
             agent = GetComponent<NavMeshAgent>();
@@ -62,6 +65,11 @@ public class EnemyChase : MonoBehaviour
         }
 
         roamOrigin = transform.position;
+    }
+
+    private void OnValidate()
+    {
+        ApplyConfigIfAssigned();
     }
 
     private void Update()
@@ -250,5 +258,22 @@ public class EnemyChase : MonoBehaviour
             targetRotation,
             rotationSpeed * Time.deltaTime
         );
+    }
+
+    private void ApplyConfigIfAssigned()
+    {
+        if (enemyConfig == null)
+            return;
+
+        updateRate = enemyConfig.updateRate;
+        stopDistance = enemyConfig.stopDistance;
+        navMeshRecoveryRadius = enemyConfig.navMeshRecoveryRadius;
+        rotationSpeed = enemyConfig.rotationSpeed;
+        roamWhenIdle = enemyConfig.roamWhenIdle;
+        roamRadius = enemyConfig.roamRadius;
+        roamArrivalDistance = enemyConfig.roamArrivalDistance;
+        roamPauseRange = enemyConfig.roamPauseRange;
+        hitRecoilDistance = enemyConfig.hitRecoilDistance;
+        hitRetreatDuration = enemyConfig.hitRetreatDuration;
     }
 }

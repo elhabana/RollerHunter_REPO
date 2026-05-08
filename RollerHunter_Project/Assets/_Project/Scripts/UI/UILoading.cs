@@ -1,9 +1,13 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 public class UILoading : MonoBehaviour
 {
+    private static UILoading persistentTransitionInstance;
+    private const int LoadingCanvasSortingOrder = 5000;
+
     [Header("References")]
     [SerializeField] private GameObject panelRoot;
     [SerializeField] private TMP_Text loadingText;
@@ -17,12 +21,35 @@ public class UILoading : MonoBehaviour
     public bool IsVisible => panelRoot != null && panelRoot.activeSelf;
     public float MinimumVisibleDuration => Mathf.Max(0f, minimumVisibleDuration);
     public float CurrentProgress => progressSlider != null ? progressSlider.value : 0f;
+    public bool IsPersistentTransitionInstance => persistentTransitionInstance == this && isPersistentAcrossScenes;
 
     private float shownAtTime;
+    private bool hasWarnedMissingReferences;
+    private bool isPersistentAcrossScenes;
+    private bool hasBeenShown;
+    private GameObject persistenceRoot;
+    private Canvas ownerCanvas;
+    private bool previousOverrideSorting;
+    private int previousSortingOrder;
+    private bool hasStoredCanvasSortingState;
+    private readonly List<HiddenSiblingState> hiddenSiblingStates = new List<HiddenSiblingState>();
+
+    private struct HiddenSiblingState
+    {
+        public GameObject GameObject;
+        public bool WasActive;
+    }
 
     private void Awake()
     {
         TryAutoBind();
+        ownerCanvas = GetComponent<Canvas>();
+
+        if (persistentTransitionInstance != null && persistentTransitionInstance != this)
+        {
+            Hide();
+            return;
+        }
 
         if (showOnAwake)
         {
@@ -42,19 +69,29 @@ public class UILoading : MonoBehaviour
     public void Show(string customMessage)
     {
         TryAutoBind();
-        shownAtTime = Time.unscaledTime;
+        if (!hasBeenShown)
+        {
+            shownAtTime = Time.unscaledTime;
+            hasBeenShown = true;
+        }
 
         if (loadingText != null)
         {
             loadingText.text = string.IsNullOrWhiteSpace(customMessage) ? message : customMessage;
         }
 
-        SetProgress(0f);
+        if (progressSlider != null && !IsVisible)
+        {
+            SetProgress(0f);
+        }
 
         if (panelRoot != null)
         {
             panelRoot.SetActive(true);
         }
+
+        HideSiblingUiDuringLoading();
+        PromoteLoadingCanvas();
     }
 
     public void Hide()
@@ -62,6 +99,19 @@ public class UILoading : MonoBehaviour
         if (panelRoot != null)
         {
             panelRoot.SetActive(false);
+        }
+
+        RestoreSiblingUiAfterLoading();
+        RestoreCanvasSorting();
+    }
+
+    public void UpdateMessage(string customMessage)
+    {
+        TryAutoBind();
+
+        if (loadingText != null)
+        {
+            loadingText.text = string.IsNullOrWhiteSpace(customMessage) ? message : customMessage;
         }
     }
 
@@ -78,8 +128,58 @@ public class UILoading : MonoBehaviour
         return Mathf.Max(0f, MinimumVisibleDuration - (Time.unscaledTime - shownAtTime));
     }
 
+    public void BeginPersistentTransition(string customMessage)
+    {
+        Show(customMessage);
+        isPersistentAcrossScenes = true;
+        persistentTransitionInstance = this;
+        persistenceRoot = gameObject;
+
+        if (persistenceRoot.transform.parent != null)
+        {
+            persistenceRoot.transform.SetParent(null, true);
+        }
+
+        DontDestroyOnLoad(persistenceRoot);
+    }
+
+    public void EndPersistentTransition()
+    {
+        if (persistentTransitionInstance == this)
+        {
+            persistentTransitionInstance = null;
+        }
+
+        isPersistentAcrossScenes = false;
+    }
+
+    public void HideAndReleasePersistentTransition()
+    {
+        bool wasPersistentTransition = IsPersistentTransitionInstance;
+        Hide();
+        EndPersistentTransition();
+
+        if (wasPersistentTransition)
+        {
+            Destroy(persistenceRoot != null ? persistenceRoot : gameObject);
+        }
+    }
+
+    public static UILoading ResolveActiveInstance()
+    {
+        if (persistentTransitionInstance != null)
+            return persistentTransitionInstance;
+
+        return FindFirstObjectByType<UILoading>();
+    }
+
     private void TryAutoBind()
     {
+        if (ownerCanvas == null)
+        {
+            ownerCanvas = GetComponent<Canvas>();
+        }
+
         if (panelRoot == null)
         {
             Transform panelTransform = transform.Find("LoadingPanel");
@@ -99,5 +199,89 @@ public class UILoading : MonoBehaviour
         {
             progressSlider = panelRoot.GetComponentInChildren<Slider>(true);
         }
+
+        WarnIfReferencesAreMissing();
     }
+
+    private void WarnIfReferencesAreMissing()
+    {
+        if (hasWarnedMissingReferences)
+            return;
+
+        if (panelRoot != null && progressSlider != null)
+            return;
+
+        Debug.LogWarning(
+            "UILoading tiene referencias sin resolver. Revisa LoadingPanel y Slider en el inspector.",
+            this
+        );
+        hasWarnedMissingReferences = true;
+    }
+
+    private void PromoteLoadingCanvas()
+    {
+        if (ownerCanvas == null)
+            return;
+
+        if (!hasStoredCanvasSortingState)
+        {
+            previousOverrideSorting = ownerCanvas.overrideSorting;
+            previousSortingOrder = ownerCanvas.sortingOrder;
+            hasStoredCanvasSortingState = true;
+        }
+
+        ownerCanvas.overrideSorting = true;
+        ownerCanvas.sortingOrder = LoadingCanvasSortingOrder;
+    }
+
+    private void RestoreCanvasSorting()
+    {
+        if (ownerCanvas == null || !hasStoredCanvasSortingState)
+            return;
+
+        ownerCanvas.overrideSorting = previousOverrideSorting;
+        ownerCanvas.sortingOrder = previousSortingOrder;
+        hasStoredCanvasSortingState = false;
+    }
+
+    private void HideSiblingUiDuringLoading()
+    {
+        if (panelRoot == null)
+            return;
+
+        hiddenSiblingStates.Clear();
+        Transform root = panelRoot.transform.parent != null ? panelRoot.transform.parent : transform;
+
+        for (int i = 0; i < root.childCount; i++)
+        {
+            Transform child = root.GetChild(i);
+
+            if (child == null || child.gameObject == panelRoot)
+                continue;
+
+            hiddenSiblingStates.Add(new HiddenSiblingState
+            {
+                GameObject = child.gameObject,
+                WasActive = child.gameObject.activeSelf
+            });
+
+            child.gameObject.SetActive(false);
+        }
+    }
+
+    private void RestoreSiblingUiAfterLoading()
+    {
+        for (int i = 0; i < hiddenSiblingStates.Count; i++)
+        {
+            HiddenSiblingState state = hiddenSiblingStates[i];
+
+            if (state.GameObject != null)
+            {
+                state.GameObject.SetActive(state.WasActive);
+            }
+        }
+
+        hiddenSiblingStates.Clear();
+    }
+
 }

@@ -27,6 +27,9 @@ public class PlayerShootFeedback : MonoBehaviour
         {
             weaponShooter = GetComponent<WeaponShooter>();
         }
+
+        WarmupVfxPool(tracerPrefab);
+        WarmupVfxPool(impactPrefab);
     }
 
     private void OnEnable()
@@ -54,7 +57,7 @@ public class PlayerShootFeedback : MonoBehaviour
 
         if (tracerPrefab != null)
         {
-            GameObject tracerObject = Instantiate(tracerPrefab, spawnPosition, spawnRotation);
+            GameObject tracerObject = RuntimePrefabPool.Spawn(tracerPrefab, spawnPosition, spawnRotation);
             ProjectileTracerVFX tracerInstance = tracerObject.GetComponent<ProjectileTracerVFX>();
 
             if (tracerInstance == null)
@@ -104,12 +107,9 @@ public class PlayerShootFeedback : MonoBehaviour
         if (prefab == null)
             return;
 
-        GameObject instance = Instantiate(prefab, position, rotation);
-
-        if (lifetime > 0f)
-        {
-            Destroy(instance, lifetime);
-        }
+        GameObject instance = RuntimePrefabPool.Spawn(prefab, position, rotation);
+        RestartOneShotParticles(instance);
+        ScheduleRelease(instance, lifetime);
     }
 
     private void PlayClip(AudioClip clip, Vector3 position, float volume)
@@ -124,5 +124,48 @@ public class PlayerShootFeedback : MonoBehaviour
         }
 
         AudioSource.PlayClipAtPoint(clip, position, volume);
+    }
+
+    private void ScheduleRelease(GameObject instance, float lifetime)
+    {
+        if (instance == null)
+            return;
+
+        PooledInstance pooledInstance = instance.GetComponent<PooledInstance>();
+
+        if (pooledInstance != null)
+        {
+            pooledInstance.ScheduleRelease(lifetime);
+            return;
+        }
+
+        if (lifetime > 0f)
+        {
+            Destroy(instance, lifetime);
+        }
+    }
+
+    private void WarmupVfxPool(GameObject prefab)
+    {
+        if (prefab == null)
+            return;
+
+        RuntimePrefabPool.Warmup(prefab);
+    }
+
+    private void RestartOneShotParticles(GameObject instance)
+    {
+        if (instance == null)
+            return;
+
+        ParticleSystem[] particleSystems = instance.GetComponentsInChildren<ParticleSystem>(true);
+
+        for (int i = 0; i < particleSystems.Length; i++)
+        {
+            ParticleSystem particleSystem = particleSystems[i];
+            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            particleSystem.Clear(true);
+            particleSystem.Play(true);
+        }
     }
 }

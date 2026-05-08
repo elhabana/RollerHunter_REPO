@@ -13,6 +13,7 @@ public class PlayerCombat : MonoBehaviour
     private WeaponShooter currentWeapon;
     private Camera currentCamera;
     private bool ignoreFirstLeftClick = true;
+    private bool hasWarnedMissingReferences;
 
     private void Awake()
     {
@@ -55,6 +56,8 @@ public class PlayerCombat : MonoBehaviour
         {
             autoAimCrosshair = FindRectTransformByName("CrosshairAutoAim");
         }
+
+        WarnIfReferencesAreMissing();
     }
 
     private void HandleCombatInput()
@@ -137,5 +140,20 @@ public class PlayerCombat : MonoBehaviour
         }
 
         return null;
+    }
+
+    private void WarnIfReferencesAreMissing()
+    {
+        if (hasWarnedMissingReferences)
+            return;
+
+        if (currentWeapon != null && crosshairCanvasRoot != null && freeCrosshair != null && autoAimCrosshair != null)
+            return;
+
+        Debug.LogWarning(
+            "PlayerCombat tiene referencias sin asignar. Revisa weaponHolder, UIPlayer, Crosshair y CrosshairAutoAim en el inspector.",
+            this
+        );
+        hasWarnedMissingReferences = true;
     }
 }

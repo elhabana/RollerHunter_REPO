@@ -30,6 +30,8 @@ public class EnemySpawnFeedback : MonoBehaviour
         {
             audioSource = GetComponent<AudioSource>();
         }
+
+        WarmupVfxPool();
     }
 
     public float PlaySpawnFeedback(SpawnPoint spawnPoint, Vector3 position, Quaternion rotation)
@@ -51,13 +53,10 @@ public class EnemySpawnFeedback : MonoBehaviour
         if (spawnVfxPrefab == null)
             return;
 
-        GameObject instance = Instantiate(spawnVfxPrefab, position, rotation);
+        GameObject instance = RuntimePrefabPool.Spawn(spawnVfxPrefab, position, rotation);
         ForceOneShot(instance);
 
-        if (spawnVfxLifetime > 0f)
-        {
-            Destroy(instance, spawnVfxLifetime);
-        }
+        ScheduleRelease(instance, spawnVfxLifetime);
     }
 
     private void PlaySpawnClip(Vector3 position)
@@ -90,6 +89,8 @@ public class EnemySpawnFeedback : MonoBehaviour
             ParticleSystem particleSystem = particleSystems[i];
             ParticleSystem.MainModule main = particleSystem.main;
             main.loop = false;
+            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            particleSystem.Clear(true);
             particleSystem.Play(true);
         }
     }
@@ -114,13 +115,34 @@ public class EnemySpawnFeedback : MonoBehaviour
         if (spawnVfxPrefab == null)
             yield break;
 
-        GameObject warmupInstance = Instantiate(
-            spawnVfxPrefab,
-            new Vector3(0f, -10000f, 0f),
-            Quaternion.identity);
-
-        warmupInstance.SetActive(false);
+        RuntimePrefabPool.Warmup(spawnVfxPrefab);
         yield return null;
-        Destroy(warmupInstance);
+    }
+
+    private void ScheduleRelease(GameObject instance, float lifetime)
+    {
+        if (instance == null)
+            return;
+
+        PooledInstance pooledInstance = instance.GetComponent<PooledInstance>();
+
+        if (pooledInstance != null)
+        {
+            pooledInstance.ScheduleRelease(lifetime);
+            return;
+        }
+
+        if (lifetime > 0f)
+        {
+            Destroy(instance, lifetime);
+        }
+    }
+
+    private void WarmupVfxPool()
+    {
+        if (spawnVfxPrefab == null)
+            return;
+
+        RuntimePrefabPool.Warmup(spawnVfxPrefab);
     }
 }
