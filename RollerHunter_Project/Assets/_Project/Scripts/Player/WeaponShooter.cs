@@ -32,6 +32,7 @@ public class WeaponShooter : MonoBehaviour
     [Header("Auto Aim")]
     [SerializeField] private float autoAimRadius = 20f;
     [SerializeField] private float autoAimMaxDistance = 40f;
+    [SerializeField] private float autoAimMinDistance = 2.5f;
     [SerializeField] private LayerMask enemyLayers;
     [SerializeField] private bool showDebugShots;
 
@@ -207,6 +208,14 @@ public class WeaponShooter : MonoBehaviour
         }
 
         Vector3 aimPoint = GetAimPoint(currentAimTarget);
+        float distanceToAimPoint = Vector3.Distance(playerCamera.transform.position, aimPoint);
+
+        if (distanceToAimPoint < autoAimMinDistance)
+        {
+            currentAimTarget = null;
+            ClearCameraAutoAim();
+            return;
+        }
 
         Vector3 lookDirection = aimPoint - playerMovement.transform.position;
         lookDirection.y = 0f;
@@ -288,7 +297,14 @@ public class WeaponShooter : MonoBehaviour
             return false;
 
         float distanceToPlayer = Vector3.Distance(playerMovement.transform.position, target.position);
-        return distanceToPlayer <= autoAimRadius;
+        if (distanceToPlayer > autoAimRadius)
+            return false;
+
+        if (playerCamera == null)
+            return true;
+
+        float distanceToCamera = Vector3.Distance(playerCamera.transform.position, GetAimPoint(target));
+        return distanceToCamera >= autoAimMinDistance;
     }
 
     private Vector3 GetAimPoint(Transform target)

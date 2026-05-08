@@ -3,6 +3,7 @@ using UnityEngine;
 public class CameraController : MonoBehaviour
 {
     public static bool CaptureMouseOnNextSceneLoad { get; set; }
+    public static bool HideMouseOnNextSceneLoad { get; set; }
 
     [Header("Target")]
     [SerializeField] private Transform target;
@@ -62,7 +63,13 @@ public class CameraController : MonoBehaviour
         if (CaptureMouseOnNextSceneLoad)
         {
             CaptureMouseOnNextSceneLoad = false;
+            HideMouseOnNextSceneLoad = false;
             CaptureMouse();
+        }
+        else if (HideMouseOnNextSceneLoad)
+        {
+            HideMouseOnNextSceneLoad = false;
+            HideMouse();
         }
         else
         {
@@ -143,6 +150,13 @@ public class CameraController : MonoBehaviour
         isMouseCaptured = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+    }
+
+    private void HideMouse()
+    {
+        isMouseCaptured = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = false;
     }
 
     private void RotateTowardsAutoAimPoint()

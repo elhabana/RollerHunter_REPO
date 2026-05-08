@@ -1601,7 +1601,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 22b70174a80e9b146abae829c1f56998, type: 3}
   - {fileID: 21300000, guid: bbc31903d0996b24fa32d1a9a6cacd8e, type: 3}
   - {fileID: 21300000, guid: 4140497ac9fd6954eb63588589bc5ed8, type: 3}
-  changeInterval: 10
+  changeInterval: 8
   fadeDuration: 0.6
   loop: 1
   preserveAspect: 1

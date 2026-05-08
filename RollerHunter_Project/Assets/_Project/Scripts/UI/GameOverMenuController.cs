@@ -77,6 +77,16 @@ public class GameOverMenuController : MonoBehaviour
             return;
         }
 
+        bool isGameplayScene = sceneName == gameplaySceneName;
+
+        if (isGameplayScene)
+        {
+            CameraController.CaptureMouseOnNextSceneLoad = false;
+            CameraController.HideMouseOnNextSceneLoad = true;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = false;
+        }
+
         Time.timeScale = 1f;
         SceneManager.LoadScene(sceneName);
     }

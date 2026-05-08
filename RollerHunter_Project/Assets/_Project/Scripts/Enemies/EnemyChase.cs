@@ -22,9 +22,15 @@ public class EnemyChase : MonoBehaviour
     [SerializeField] private float roamArrivalDistance = 1f;
     [SerializeField] private Vector2 roamPauseRange = new Vector2(0.5f, 1.5f);
 
+    [Header("Hit Recoil")]
+    [SerializeField] private float hitRecoilDistance = 2f;
+    [SerializeField] private float hitRetreatDuration = 0.6f;
+
     private float nextUpdateTime;
     private float nextRoamTime;
+    private float retreatUntilTime;
     private Vector3 roamOrigin;
+    private Vector3 retreatDestination;
 
     private void Reset()
     {
@@ -74,6 +80,12 @@ public class EnemyChase : MonoBehaviour
             return;
         }
 
+        if (Time.time < retreatUntilTime)
+        {
+            UpdateRetreat(target.transform);
+            return;
+        }
+
         agent.stoppingDistance = stopDistance;
         RotateTowardsTarget(target.transform);
 
@@ -113,6 +125,25 @@ public class EnemyChase : MonoBehaviour
         }
 
         RotateTowardsVelocity();
+    }
+
+    private void UpdateRetreat(Transform target)
+    {
+        agent.stoppingDistance = 0f;
+
+        Vector3 directionFromTarget = transform.position - target.position;
+        directionFromTarget.y = 0f;
+
+        if (directionFromTarget.sqrMagnitude > 0.01f)
+        {
+            RotateTowardsDirection(directionFromTarget.normalized);
+        }
+
+        if (Time.time < nextUpdateTime)
+            return;
+
+        nextUpdateTime = Time.time + updateRate;
+        agent.SetDestination(retreatDestination);
     }
 
     private bool TryRecoverToNavMesh()
@@ -178,6 +209,38 @@ public class EnemyChase : MonoBehaviour
         Vector3 direction = agent.desiredVelocity;
         direction.y = 0f;
 
+        if (direction.sqrMagnitude < 0.01f)
+            return;
+
+        RotateTowardsDirection(direction.normalized);
+    }
+
+    public void ApplyHitRecoil(Vector3 sourcePosition)
+    {
+        if (agent == null || !agent.isOnNavMesh || hitRecoilDistance <= 0f)
+            return;
+
+        Vector3 recoilDirection = transform.position - sourcePosition;
+        recoilDirection.y = 0f;
+
+        if (recoilDirection.sqrMagnitude < 0.001f)
+            return;
+
+        Vector3 targetPosition = transform.position + (recoilDirection.normalized * hitRecoilDistance);
+
+        if (!NavMesh.SamplePosition(targetPosition, out NavMeshHit hit, hitRecoilDistance + 0.75f, NavMesh.AllAreas))
+            return;
+
+        retreatDestination = hit.position;
+        retreatUntilTime = Time.time + hitRetreatDuration;
+        nextUpdateTime = 0f;
+        agent.ResetPath();
+        agent.stoppingDistance = 0f;
+        agent.SetDestination(retreatDestination);
+    }
+
+    private void RotateTowardsDirection(Vector3 direction)
+    {
         if (direction.sqrMagnitude < 0.01f)
             return;
 

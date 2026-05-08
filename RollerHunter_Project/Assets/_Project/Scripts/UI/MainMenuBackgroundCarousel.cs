@@ -74,7 +74,7 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
         if (slides == null || slides.Length == 0)
             return;
 
-        QueueSlide(GetNextIndex());
+        QueueSlide(GetNextIndex(), true);
     }
 
     public void ShowPrevious()
@@ -82,7 +82,7 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
         if (slides == null || slides.Length == 0)
             return;
 
-        QueueSlide(GetPreviousIndex());
+        QueueSlide(GetPreviousIndex(), true);
     }
 
     public void SetSlide(int index)
@@ -90,7 +90,7 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
         if (slides == null || slides.Length == 0)
             return;
 
-        QueueSlide(Mathf.Clamp(index, 0, slides.Length - 1));
+        QueueSlide(Mathf.Clamp(index, 0, slides.Length - 1), true);
     }
 
     private void ApplyCurrentSlide()
@@ -103,7 +103,7 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
         targetImage.preserveAspect = preserveAspect;
     }
 
-    private void QueueSlide(int nextIndex)
+    private void QueueSlide(int nextIndex, bool restartTimer = false)
     {
         if (slides == null || slides.Length == 0)
             return;
@@ -112,12 +112,15 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
 
         if (nextIndex == currentIndex)
         {
-            timer = changeInterval;
+            if (restartTimer)
+            {
+                RestartTimer();
+            }
+
             return;
         }
 
         pendingIndex = nextIndex;
-        timer = changeInterval;
 
         if (targetImage == null)
         {
@@ -125,6 +128,7 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
             pendingIndex = -1;
             ApplyCurrentSlide();
             SetImageAlpha(targetImage, visibleAlpha);
+            RestartTimer();
             return;
         }
 
@@ -134,6 +138,7 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
             pendingIndex = -1;
             ApplyCurrentSlide();
             SetImageAlpha(targetImage, visibleAlpha);
+            RestartTimer();
             return;
         }
 
@@ -194,6 +199,7 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
         SetImageAlpha(targetImage, visibleAlpha);
         SetImageAlpha(overlayImage, 0f);
         isCrossfading = false;
+        RestartTimer();
     }
 
     private void SetImageAlpha(Image image, float alpha)
@@ -204,5 +210,10 @@ public class MainMenuBackgroundCarousel : MonoBehaviour
         Color color = image.color;
         color.a = alpha;
         image.color = color;
+    }
+
+    private void RestartTimer()
+    {
+        timer = changeInterval;
     }
 }
