@@ -33,6 +33,9 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private float autoAimRadius = 20f;
     [SerializeField] private float autoAimMaxDistance = 40f;
     [SerializeField] private float autoAimMinDistance = 2.5f;
+    [SerializeField] private float autoAimDistanceWeight = 1f;
+    [SerializeField] private float autoAimLowHealthWeight = 0.45f;
+    [SerializeField] private float autoAimScreenCenterWeight = 0.15f;
     [SerializeField] private LayerMask enemyLayers;
     [SerializeField] private bool showDebugShots;
 
@@ -192,14 +195,12 @@ public class WeaponShooter : MonoBehaviour
     {
         if (!isAiming || playerCamera == null || playerMovement == null)
         {
+            currentAimTarget = null;
             ClearCameraAutoAim();
             return;
         }
 
-        if (currentAimTarget == null || !IsTargetStillValid(currentAimTarget))
-        {
-            currentAimTarget = FindBestAimTarget();
-        }
+        currentAimTarget = FindBestAimTarget();
 
         if (currentAimTarget == null)
         {
@@ -244,6 +245,7 @@ public class WeaponShooter : MonoBehaviour
         HashSet<Transform> evaluatedTargets = new HashSet<Transform>();
         Transform bestTarget = null;
         float bestScore = float.MaxValue;
+        Vector2 viewportCenter = new Vector2(0.5f, 0.5f);
 
         for (int i = 0; i < hitCount; i++)
         {
@@ -266,19 +268,33 @@ public class WeaponShooter : MonoBehaviour
             if (viewportPoint.x < 0f || viewportPoint.x > 1f || viewportPoint.y < 0f || viewportPoint.y > 1f)
                 continue;
 
+            float distanceToPlayer = Vector3.Distance(playerMovement.transform.position, rootTarget.position);
+            if (distanceToPlayer > autoAimRadius)
+                continue;
+
             float distanceToCamera = Vector3.Distance(playerCamera.transform.position, aimPoint);
 
-            if (distanceToCamera > autoAimMaxDistance)
+            if (distanceToCamera > autoAimMaxDistance || distanceToCamera < autoAimMinDistance)
                 continue;
 
             float centerOffset = Vector2.Distance(
-                new Vector2(0.5f, 0.5f),
+                viewportCenter,
                 new Vector2(viewportPoint.x, viewportPoint.y)
             );
 
-            if (centerOffset < bestScore)
+            float healthRatio = GetTargetHealthRatio(rootTarget);
+            float distanceScore = autoAimRadius > 0.01f
+                ? distanceToPlayer / autoAimRadius
+                : distanceToPlayer;
+            float healthScore = Mathf.Clamp01(healthRatio);
+            float score =
+                (distanceScore * autoAimDistanceWeight) +
+                (healthScore * autoAimLowHealthWeight) +
+                (centerOffset * autoAimScreenCenterWeight);
+
+            if (score < bestScore)
             {
-                bestScore = centerOffset;
+                bestScore = score;
                 bestTarget = rootTarget;
             }
         }
@@ -305,6 +321,19 @@ public class WeaponShooter : MonoBehaviour
 
         float distanceToCamera = Vector3.Distance(playerCamera.transform.position, GetAimPoint(target));
         return distanceToCamera >= autoAimMinDistance;
+    }
+
+    private float GetTargetHealthRatio(Transform target)
+    {
+        if (target == null)
+            return 1f;
+
+        EnemyHealth enemyHealth = target.GetComponent<EnemyHealth>();
+
+        if (enemyHealth == null || enemyHealth.MaxHealth <= 0f)
+            return 1f;
+
+        return enemyHealth.CurrentHealth / enemyHealth.MaxHealth;
     }
 
     private Vector3 GetAimPoint(Transform target)
