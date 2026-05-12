@@ -181,7 +181,7 @@ public class UILoading : MonoBehaviour
         if (persistentTransitionInstance != null)
             return persistentTransitionInstance;
 
-        return FindFirstObjectByType<UILoading>();
+        return FindFirstObjectByType<UILoading>(FindObjectsInactive.Include);
     }
 
     private void TryAutoBind()

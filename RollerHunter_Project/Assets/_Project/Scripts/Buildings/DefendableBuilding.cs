@@ -132,12 +132,10 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
 
         if (isActive)
         {
-            
-            
             if (!destroyedStateVfxObject.activeSelf)
             {
                 destroyedStateVfxObject.SetActive(true);
-                audioSource.PlayOneShot(destroySound);
+                PlayDestroyedLoop();
             }
 
             RestartDestroyedVfxParticles(destroyedStateVfxObject);
@@ -147,6 +145,42 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
         if (destroyedStateVfxObject.activeSelf)
         {
             destroyedStateVfxObject.SetActive(false);
+        }
+
+        StopDestroyedLoop();
+    }
+
+    private void PlayDestroyedLoop()
+    {
+        if (audioSource == null || destroySound == null)
+            return;
+
+        audioSource.loop = true;
+
+        if (audioSource.clip != destroySound)
+        {
+            audioSource.clip = destroySound;
+        }
+
+        if (!audioSource.isPlaying)
+        {
+            audioSource.Play();
+        }
+    }
+
+    private void StopDestroyedLoop()
+    {
+        if (audioSource == null)
+            return;
+
+        if (audioSource.isPlaying)
+        {
+            audioSource.Stop();
+        }
+
+        if (audioSource.clip == destroySound)
+        {
+            audioSource.clip = null;
         }
     }
 

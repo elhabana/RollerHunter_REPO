@@ -6,7 +6,9 @@ public class EnemyDetection : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.TryGetComponent<PlayerHealth>(out var playerHealth))
+        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+
+        if (playerHealth != null)
         {
             CurrentTarget = playerHealth;
         }
@@ -14,7 +16,9 @@ public class EnemyDetection : MonoBehaviour
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.TryGetComponent<PlayerHealth>(out var playerHealth) && playerHealth == CurrentTarget)
+        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+
+        if (playerHealth != null && playerHealth == CurrentTarget)
         {
             CurrentTarget = null;
         }

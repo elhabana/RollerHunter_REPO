@@ -36,16 +36,21 @@ public class EnemySpawnFeedback : MonoBehaviour
 
     public float PlaySpawnFeedback(SpawnPoint spawnPoint, Vector3 position, Quaternion rotation)
     {
-        lastSpawnPointAudioSource = spawnPoint != null ? spawnPoint.AudioSource : null;
-
-        Vector3 spawnPosition = position + spawnVfxOffset;
-        SpawnTimedVfx(spawnPosition, rotation);
-        PlaySpawnClip(spawnPosition);
+        PlaySpawnLikeFeedback(spawnPoint, position, rotation);
 
         if (spawnVfxPrefab == null || spawnVfxLifetime <= 0f)
             return 0f;
 
         return spawnVfxLifetime * enemyRevealNormalizedTime;
+    }
+
+    public void PlaySpawnLikeFeedback(SpawnPoint spawnPoint, Vector3 position, Quaternion rotation)
+    {
+        lastSpawnPointAudioSource = spawnPoint != null ? spawnPoint.AudioSource : null;
+
+        Vector3 spawnPosition = position + spawnVfxOffset;
+        SpawnTimedVfx(spawnPosition, rotation);
+        PlaySpawnClip(spawnPosition);
     }
 
     private void SpawnTimedVfx(Vector3 position, Quaternion rotation)

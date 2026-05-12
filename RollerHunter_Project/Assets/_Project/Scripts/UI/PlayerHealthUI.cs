@@ -25,6 +25,22 @@ public class PlayerHealthUI : MonoBehaviour
 
     private void Awake()
     {
+        if (playerHealth == null)
+        {
+            playerHealth = GetComponentInParent<PlayerHealth>() ??
+                GetComponentInChildren<PlayerHealth>(true);
+        }
+
+        if (healthSlider == null)
+        {
+            healthSlider = GetComponentInChildren<Slider>(true);
+        }
+
+        if (fillObject == null && healthSlider != null && healthSlider.fillRect != null)
+        {
+            fillObject = healthSlider.fillRect.gameObject;
+        }
+
         if (fillObject != null)
         {
             fillImage = fillObject.GetComponent<Image>();
@@ -32,7 +48,7 @@ public class PlayerHealthUI : MonoBehaviour
 
         if (damageFeedbackImage == null)
         {
-            damageFeedbackImage = FindDamageFeedbackImage();
+            damageFeedbackImage = FindDamageFeedbackImage(transform.root);
         }
 
         SetDamageFeedbackAlpha(0f);
@@ -129,9 +145,12 @@ public class PlayerHealthUI : MonoBehaviour
         damageFeedbackImage.color = color;
     }
 
-    private Image FindDamageFeedbackImage()
+    private Image FindDamageFeedbackImage(Transform root)
     {
-        Image[] images = FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        if (root == null)
+            return null;
+
+        Image[] images = root.GetComponentsInChildren<Image>(true);
 
         for (int i = 0; i < images.Length; i++)
         {

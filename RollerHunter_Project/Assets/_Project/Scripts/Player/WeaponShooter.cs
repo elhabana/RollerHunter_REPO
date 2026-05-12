@@ -12,12 +12,25 @@ public class WeaponShooter : MonoBehaviour
         public Vector3 SurfaceNormal;
         public Transform TargetRoot;
         public Collider HitCollider;
+        public Transform ImpactFollowTarget;
+        public Vector3 ImpactFollowLocalPoint;
         public bool HasHit;
+
+        public Vector3 ResolveImpactPoint()
+        {
+            if (ImpactFollowTarget != null)
+            {
+                return ImpactFollowTarget.TransformPoint(ImpactFollowLocalPoint);
+            }
+
+            return EndPoint;
+        }
     }
 
     [Header("References")]
     [SerializeField] private Camera playerCamera;
     [SerializeField] private PlayerMovement playerMovement;
+    [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private Transform firePoint;
     [SerializeField] private CameraController cameraController;
     [SerializeField] private WeaponConfig weaponConfig;
@@ -40,6 +53,11 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private LayerMask enemyLayers;
     [SerializeField] private bool showDebugShots;
 
+    [Header("Enemy Alert")]
+    [SerializeField] private float nearbyEnemyAlertRadius = 12f;
+    [SerializeField] private Vector2Int alertedEnemyCountRange = new Vector2Int(3, 5);
+    [SerializeField] private float alertedEnemyChaseDuration = 6f;
+
     public Camera PlayerCamera => playerCamera;
     public bool HasAutoAimTarget => isAiming && currentAimTarget != null && IsTargetStillValid(currentAimTarget);
     public Vector3 CurrentAutoAimPoint => HasAutoAimTarget ? GetAimPoint(currentAimTarget) : Vector3.zero;
@@ -53,6 +71,7 @@ public class WeaponShooter : MonoBehaviour
     private Transform currentAimTarget;
     private readonly Collider[] autoAimHitsBuffer = new Collider[32];
     private readonly Dictionary<Transform, Transform> aimPointCache = new Dictionary<Transform, Transform>();
+    private readonly List<EnemyChase> nearbyEnemyChasesBuffer = new List<EnemyChase>(32);
 
     private void Awake()
     {
@@ -61,6 +80,11 @@ public class WeaponShooter : MonoBehaviour
         if (firePoint == null)
         {
             firePoint = transform;
+        }
+
+        if (playerHealth == null)
+        {
+            playerHealth = GetComponentInParent<PlayerHealth>();
         }
 
         if (cameraController == null && playerCamera != null)
@@ -401,6 +425,10 @@ public class WeaponShooter : MonoBehaviour
             SurfaceNormal = surfaceNormal.sqrMagnitude > 0.001f ? surfaceNormal.normalized : -finalDirection,
             TargetRoot = targetRoot,
             HitCollider = hitCollider,
+            ImpactFollowTarget = hitCollider != null ? hitCollider.transform : targetRoot,
+            ImpactFollowLocalPoint = hitCollider != null
+                ? hitCollider.transform.InverseTransformPoint(endPoint)
+                : (targetRoot != null ? targetRoot.InverseTransformPoint(endPoint) : Vector3.zero),
             HasHit = hasHit
         };
     }
@@ -463,10 +491,11 @@ public class WeaponShooter : MonoBehaviour
     {
         IDamageable damageable = ResolveDamageable(sourceCollider);
 
-        if (damageable == null)
+        if (!CanDamageTarget(damageable))
             return false;
 
         damageable.TakeDamage(damage);
+        AlertNearbyEnemiesAfterHit(damageable);
 
         return true;
     }
@@ -475,11 +504,83 @@ public class WeaponShooter : MonoBehaviour
     {
         IDamageable damageable = ResolveDamageable(targetRoot);
 
-        if (damageable == null)
+        if (!CanDamageTarget(damageable))
             return false;
 
         damageable.TakeDamage(damage);
+        AlertNearbyEnemiesAfterHit(damageable);
         return true;
+    }
+
+    private void AlertNearbyEnemiesAfterHit(IDamageable damageable)
+    {
+        if (playerHealth == null)
+            return;
+
+        EnemyChase hitEnemyChase = ResolveEnemyChaseFromDamageable(damageable);
+
+        if (hitEnemyChase == null)
+            return;
+
+        EnemyChase.GetActiveChases(nearbyEnemyChasesBuffer);
+
+        for (int i = nearbyEnemyChasesBuffer.Count - 1; i >= 0; i--)
+        {
+            EnemyChase enemyChase = nearbyEnemyChasesBuffer[i];
+
+            if (enemyChase == null)
+            {
+                nearbyEnemyChasesBuffer.RemoveAt(i);
+                continue;
+            }
+
+            Vector3 planarOffset = enemyChase.transform.position - hitEnemyChase.transform.position;
+            planarOffset.y = 0f;
+
+            if (planarOffset.sqrMagnitude > nearbyEnemyAlertRadius * nearbyEnemyAlertRadius)
+            {
+                nearbyEnemyChasesBuffer.RemoveAt(i);
+            }
+        }
+
+        if (nearbyEnemyChasesBuffer.Count == 0)
+            return;
+
+        nearbyEnemyChasesBuffer.Sort((a, b) =>
+        {
+            float aDistance = (a.transform.position - hitEnemyChase.transform.position).sqrMagnitude;
+            float bDistance = (b.transform.position - hitEnemyChase.transform.position).sqrMagnitude;
+            return aDistance.CompareTo(bDistance);
+        });
+
+        int minAlertCount = Mathf.Max(1, alertedEnemyCountRange.x);
+        int maxAlertCount = Mathf.Max(minAlertCount, alertedEnemyCountRange.y);
+        int alertCount = Mathf.Clamp(UnityEngine.Random.Range(minAlertCount, maxAlertCount + 1), 1, nearbyEnemyChasesBuffer.Count);
+
+        for (int i = 0; i < alertCount; i++)
+        {
+            nearbyEnemyChasesBuffer[i].ForceAggroOnPlayer(playerHealth, alertedEnemyChaseDuration);
+        }
+    }
+
+    private EnemyChase ResolveEnemyChaseFromDamageable(IDamageable damageable)
+    {
+        Component component = damageable as Component;
+
+        if (component == null)
+            return null;
+
+        EnemyChase enemyChase = component.GetComponent<EnemyChase>();
+
+        if (enemyChase != null)
+            return enemyChase;
+
+        enemyChase = component.GetComponentInParent<EnemyChase>();
+
+        if (enemyChase != null)
+            return enemyChase;
+
+        return component.GetComponentInChildren<EnemyChase>(true);
     }
 
     private IDamageable ResolveDamageable(Component source)
@@ -493,6 +594,14 @@ public class WeaponShooter : MonoBehaviour
         }
 
         return source.GetComponentInParent<IDamageable>();
+    }
+
+    private bool CanDamageTarget(IDamageable damageable)
+    {
+        if (damageable == null)
+            return false;
+
+        return !(damageable is DefendableBuilding);
     }
 
     private void DrawDebugShot(Vector3 origin, Vector3 direction, float distance, Color color)

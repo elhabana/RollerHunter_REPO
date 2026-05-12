@@ -44,17 +44,17 @@ public class PlayerCombat : MonoBehaviour
     {
         if (crosshairCanvasRoot == null)
         {
-            crosshairCanvasRoot = FindRectTransformByName("UIPlayer");
+            crosshairCanvasRoot = FindRectTransformByName("UIPlayer", true);
         }
 
         if (freeCrosshair == null)
         {
-            freeCrosshair = FindRectTransformByName("Crosshair");
+            freeCrosshair = FindRectTransformByName("Crosshair", false);
         }
 
         if (autoAimCrosshair == null)
         {
-            autoAimCrosshair = FindRectTransformByName("CrosshairAutoAim");
+            autoAimCrosshair = FindRectTransformByName("CrosshairAutoAim", false);
         }
 
         WarnIfReferencesAreMissing();
@@ -124,12 +124,55 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
-    private RectTransform FindRectTransformByName(string objectName)
+    private RectTransform FindRectTransformByName(string objectName, bool preferCanvasRoot)
     {
+        RectTransform localMatch = FindRectTransformInHierarchy(transform.root, objectName);
+
+        if (localMatch != null)
+        {
+            return localMatch;
+        }
+
+        if (preferCanvasRoot)
+        {
+            Canvas[] canvases = FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None
+            );
+
+            for (int i = 0; i < canvases.Length; i++)
+            {
+                RectTransform canvasMatch = FindRectTransformInHierarchy(canvases[i].transform, objectName);
+
+                if (canvasMatch != null)
+                {
+                    return canvasMatch;
+                }
+            }
+        }
+
         RectTransform[] rectTransforms = FindObjectsByType<RectTransform>(
             FindObjectsInactive.Include,
             FindObjectsSortMode.None
         );
+
+        for (int i = 0; i < rectTransforms.Length; i++)
+        {
+            if (rectTransforms[i] != null && rectTransforms[i].name == objectName)
+            {
+                return rectTransforms[i];
+            }
+        }
+
+        return null;
+    }
+
+    private RectTransform FindRectTransformInHierarchy(Transform root, string objectName)
+    {
+        if (root == null)
+            return null;
+
+        RectTransform[] rectTransforms = root.GetComponentsInChildren<RectTransform>(true);
 
         for (int i = 0; i < rectTransforms.Length; i++)
         {

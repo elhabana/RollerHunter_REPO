@@ -8,6 +8,8 @@ public class ProjectileTracerVFX : MonoBehaviour
 
     private Action onArrived;
     private Vector3 targetPosition;
+    private Transform followTarget;
+    private Vector3 followTargetLocalPoint;
     private float moveSpeed;
     private float destroyTime = -1f;
     private bool isTravelling;
@@ -18,7 +20,13 @@ public class ProjectileTracerVFX : MonoBehaviour
         pooledInstance = GetComponent<PooledInstance>();
     }
 
-    public void Play(Vector3 startPosition, Vector3 endPosition, float speed, Action arrivalCallback = null)
+    public void Play(
+        Vector3 startPosition,
+        Vector3 endPosition,
+        float speed,
+        Action arrivalCallback = null,
+        Transform targetFollowTransform = null,
+        Vector3 targetFollowLocalPoint = default)
     {
         if (pooledInstance == null)
         {
@@ -28,6 +36,8 @@ public class ProjectileTracerVFX : MonoBehaviour
         pooledInstance?.CancelScheduledRelease();
         transform.position = startPosition;
         targetPosition = endPosition;
+        followTarget = targetFollowTransform;
+        followTargetLocalPoint = targetFollowLocalPoint;
         moveSpeed = speed > 0f ? speed : defaultSpeed;
         destroyTime = -1f;
         isTravelling = true;
@@ -52,16 +62,28 @@ public class ProjectileTracerVFX : MonoBehaviour
             return;
         }
 
+        if (followTarget != null)
+        {
+            targetPosition = followTarget.TransformPoint(followTargetLocalPoint);
+        }
+
         transform.position = Vector3.MoveTowards(
             transform.position,
             targetPosition,
             moveSpeed * Time.deltaTime
         );
 
+        Vector3 direction = targetPosition - transform.position;
+        if (direction.sqrMagnitude > 0.001f)
+        {
+            transform.rotation = Quaternion.LookRotation(direction.normalized);
+        }
+
         if ((transform.position - targetPosition).sqrMagnitude <= 0.0001f)
         {
             isTravelling = false;
             destroyTime = Time.time + settleLifetime;
+            followTarget = null;
             onArrived?.Invoke();
             onArrived = null;
         }

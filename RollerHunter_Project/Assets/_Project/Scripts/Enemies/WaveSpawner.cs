@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System;
 using UnityEngine;
-using UnityEngine.AI;
 
 public class WaveSpawner : MonoBehaviour
 {
@@ -47,6 +46,15 @@ public class WaveSpawner : MonoBehaviour
 
     [Header("Buildings")]
     [SerializeField] private DefendableBuilding[] defendableBuildings;
+    [SerializeField] private int extraEnemiesPerDestroyedBuilding = 10;
+
+    [Header("Enemy Tactics")]
+    [SerializeField] private Vector2Int assaultGroupSizeRange = new Vector2Int(3, 5);
+    [SerializeField] private float supportPointDistanceFromTarget = 8f;
+    [SerializeField] private float supportPointRandomOffset = 3f;
+    [SerializeField] private float destroyedBuildingAvoidanceRadius = 10f;
+    [SerializeField] private float assaultSurroundRadius = 4f;
+    [SerializeField] private float assaultPointRandomOffset = 18f;
 
     [Header("Presentation")]
     [SerializeField] private EnemySpawnFeedback spawnFeedback;
@@ -59,51 +67,30 @@ public class WaveSpawner : MonoBehaviour
 
     public event Action<EnemySpawnData> OnEnemySpawned;
 
-    private readonly List<EnemyHealth> aliveEnemies = new List<EnemyHealth>();
-    private readonly List<EnemyChase> aliveEnemyChases = new List<EnemyChase>();
-    private DefendableBuilding activeWaveTargetBuilding;
     private Coroutine activeWaveCoroutine;
-    private int currentWaveIndex;
-    private bool isWaveRunning;
+    private WaveEnemyRoster enemyRoster;
+    private WaveExecutionCoordinator executionCoordinator;
+    private WaveFormationPlanner formationPlanner;
+    private WaveObjectiveDirector objectiveDirector;
+    private WaveProgressionCoordinator progressionCoordinator;
+    private WaveStartupCoordinator startupCoordinator;
+    private PlayerHealth playerHealth;
+    private bool playerWasKilled;
 
     private void Awake()
     {
         ApplyConfigIfAssigned();
-
-        if (buildingObjectiveUI == null)
-        {
-            buildingObjectiveUI = FindFirstObjectByType<UIBuildingObjective>(FindObjectsInactive.Include);
-        }
-
-        if (gameOverMenuController == null)
-        {
-            gameOverMenuController = FindFirstObjectByType<GameOverMenuController>(FindObjectsInactive.Include);
-        }
-
-        if (defendableBuildings == null || defendableBuildings.Length == 0)
-        {
-            defendableBuildings = FindObjectsByType<DefendableBuilding>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        }
+        ResolveSceneReferences();
+        SubscribeToPlayerDeath();
+        RebuildEnemyRoster();
+        RebuildStaticCoordinators();
+        RebuildRuntimeCoordinators();
     }
 
     private IEnumerator Start()
     {
-        if (spawnFeedback == null)
-        {
-            spawnFeedback = GetComponent<EnemySpawnFeedback>();
-        }
-
-        if (musicPlayer == null)
-        {
-            musicPlayer = FindFirstObjectByType<MainMenuMusicPlayer>();
-        }
-
-        loadingPanel = UILoading.ResolveActiveInstance() ?? loadingPanel;
-
-        if (loadingPanel == null)
-        {
-            loadingPanel = FindFirstObjectByType<UILoading>();
-        }
+        ResolveRuntimeReferences();
+        RebuildRuntimeCoordinators();
 
         if (loadingPanel != null)
         {
@@ -141,222 +128,93 @@ public class WaveSpawner : MonoBehaviour
         if (preloadWaveMusicOnStart)
         {
             int preloadStartIndex = startFirstWaveOnStart ? 1 : 0;
-            StartCoroutine(PreloadWaveMusicCoroutine(preloadStartIndex));
-        }
-
-        if (warmupWaveAssetsInBackground)
-        {
-            int warmupStartIndex = startFirstWaveOnStart ? 1 : currentWaveIndex;
-            StartCoroutine(WarmupWaveAssetsCoroutine(warmupStartIndex));
+            StartCoroutine(PreloadUpcomingWaveContentCoroutine(preloadStartIndex));
         }
     }
 
     public void StartNextWave()
     {
-        if (isWaveRunning)
+        if (executionCoordinator != null && executionCoordinator.IsWaveRunning)
             return;
 
-        int nextWaveIndex = GetNextPlayableWaveIndex(currentWaveIndex);
-
-        if (nextWaveIndex < 0)
+        if (progressionCoordinator == null ||
+            !progressionCoordinator.TryGetNextWave(out Wave nextWave, out int nextWaveIndex, out int waveNumber))
         {
-            ClearActiveWaveTargetMarker();
+            objectiveDirector?.ClearActiveTarget();
 
             if (uiWave != null)
             {
                 uiWave.HideWaveUI();
             }
 
-            if (buildingObjectiveUI != null)
-            {
-                buildingObjectiveUI.Hide();
-            }
+            objectiveDirector?.HideObjective();
 
             return;
         }
 
-        currentWaveIndex = nextWaveIndex;
-        activeWaveCoroutine = StartCoroutine(SpawnWaveCoroutine(waves[currentWaveIndex], currentWaveIndex + 1, currentWaveIndex));
-        currentWaveIndex = nextWaveIndex + 1;
+        if (objectiveDirector != null && !objectiveDirector.HasAliveBuildings())
+        {
+            objectiveDirector.ClearActiveTarget();
+            gameOverMenuController?.ShowGameOverFromExternal();
+            return;
+        }
+
+        activeWaveCoroutine = StartCoroutine(SpawnWaveCoroutine(nextWave, waveNumber, nextWaveIndex));
     }
 
     private IEnumerator SpawnWaveCoroutine(Wave wave, int waveNumber, int waveIndex)
     {
-        if (spawnPoints == null || spawnPoints.Length == 0)
-        {
-            Debug.LogWarning("No hay SpawnPoints asignados");
+        if (executionCoordinator == null)
             yield break;
-        }
 
-        if (wave == null)
-        {
-            Debug.LogWarning("La wave es null. Indice: " + waveIndex);
-            yield break;
-        }
-
-        if (wave.enemyPrefab == null)
-        {
-            Debug.LogWarning("La wave '" + wave.waveName + "' no tiene enemyPrefab");
-            yield break;
-        }
-
-        if (wave.targetBuilding == null)
-        {
-            Debug.LogWarning("La wave '" + wave.waveName + "' no tiene edificio objetivo");
-            yield break;
-        }
-
-        isWaveRunning = true;
-
-        SetActiveWaveTargetBuilding(wave.targetBuilding);
-
-        if (musicPlayer != null && wave.musicClip != null)
-        {
-            musicPlayer.FadeToClip(wave.musicClip, roundMusicVolume);
-        }
-
-        if (uiWave != null)
-        {
-            uiWave.ShowWave(waveNumber);
-
-            float countdown = timeBetweenWaves;
-
-            while (countdown > 0f)
-            {
-                uiWave.SetTimer(countdown);
-                countdown -= Time.deltaTime;
-                yield return null;
-            }
-
-            uiWave.SetTimer(0f);
-            uiWave.HideWaveUI();
-        }
-
-        if (buildingObjectiveUI != null)
-        {
-            buildingObjectiveUI.ShowBuilding(activeWaveTargetBuilding);
-        }
-
-        for (int enemyIndex = 0; enemyIndex < wave.enemyCount; enemyIndex++)
-        {
-            SpawnPoint spawnPoint = spawnPoints[enemyIndex % spawnPoints.Length];
-            Vector3 spawnPosition = spawnPoint.transform.position;
-            Quaternion spawnRotation = spawnPoint.transform.rotation;
-
-            if (spawnFeedback != null)
-            {
-                float revealDelay = spawnFeedback.PlaySpawnFeedback(spawnPoint, spawnPosition, spawnRotation);
-
-                if (revealDelay > 0f)
-                {
-                    yield return new WaitForSeconds(revealDelay);
-                }
-            }
-
-            GameObject enemyObject = Instantiate(
-                wave.enemyPrefab,
-                spawnPosition,
-                spawnRotation
-            );
-
-            EnemyChase enemyChase = enemyObject.GetComponentInChildren<EnemyChase>();
-
-            if (enemyChase != null)
-            {
-                enemyChase.SetTargetBuilding(activeWaveTargetBuilding);
-                aliveEnemyChases.Add(enemyChase);
-            }
-
-            OnEnemySpawned?.Invoke(new EnemySpawnData
-            {
-                EnemyInstance = enemyObject,
-                SpawnPoint = spawnPoint,
-                Position = spawnPosition,
-                Rotation = spawnRotation
-            });
-
-            EnemyHealth enemyHealth = enemyObject.GetComponentInChildren<EnemyHealth>();
-
-            if (enemyHealth != null)
-            {
-                aliveEnemies.Add(enemyHealth);
-                enemyHealth.OnEnemyDied += HandleEnemyDied;
-            }
-            else
-            {
-                Debug.LogWarning("El enemigo instanciado no tiene EnemyHealth: " + enemyObject.name);
-            }
-
-            yield return new WaitForSeconds(wave.timeBetweenSpawns);
-        }
-
-        while (aliveEnemies.Count > 0)
-        {
-            aliveEnemies.RemoveAll(enemy => enemy == null);
-            yield return null;
-        }
-
-        activeWaveCoroutine = null;
-        isWaveRunning = false;
-
-        StartNextWave();
-    }
-
-    private void ClearActiveWaveTargetMarker()
-    {
-        if (activeWaveTargetBuilding == null)
-            return;
-
-        activeWaveTargetBuilding.OnDestroyed -= HandleActiveWaveTargetDestroyed;
-        activeWaveTargetBuilding.StopRoundMarkerVfx();
-        activeWaveTargetBuilding = null;
-    }
-
-    private void HandleEnemyDied(EnemyHealth enemy)
-    {
-        if (enemy == null)
-            return;
-
-        enemy.OnEnemyDied -= HandleEnemyDied;
-        aliveEnemies.Remove(enemy);
-
-        EnemyChase enemyChase = enemy.GetComponentInParent<EnemyChase>();
-
-        if (enemyChase == null)
-        {
-            enemyChase = enemy.GetComponentInChildren<EnemyChase>();
-        }
-
-        if (enemyChase != null)
-        {
-            aliveEnemyChases.Remove(enemyChase);
-        }
+        yield return executionCoordinator.RunWave(
+            wave,
+            waveNumber,
+            waveIndex,
+            objectiveDirector,
+            RegisterSpawnedEnemyChase,
+            HandleEnemySpawnedEvent,
+            RegisterSpawnedEnemyHealth,
+            PruneDeadEnemyReferencesAndGetAliveCount,
+            HandleWaveCompleted,
+            HandleWaveAborted
+        );
     }
 
     private void OnDestroy()
     {
-        ClearActiveWaveTargetMarker();
+        if (objectiveDirector != null)
+        {
+            objectiveDirector.OnActiveTargetDestroyed -= HandleActiveWaveTargetDestroyed;
+            objectiveDirector.ClearActiveTarget();
+        }
+
+        UnsubscribeFromPlayerDeath();
+        enemyRoster?.Clear();
     }
 
     private void HandleActiveWaveTargetDestroyed(DefendableBuilding destroyedBuilding)
     {
-        if (!isWaveRunning || destroyedBuilding == null || destroyedBuilding != activeWaveTargetBuilding)
+        if (executionCoordinator == null || !executionCoordinator.IsWaveRunning || destroyedBuilding == null || objectiveDirector == null || destroyedBuilding != objectiveDirector.ActiveTargetBuilding)
             return;
 
-        int nextWaveIndex = GetNextPlayableWaveIndex(currentWaveIndex);
+        DefendableBuilding nextTargetBuilding = objectiveDirector.SelectNextAliveTarget();
 
-        if (nextWaveIndex < 0)
+        if (nextTargetBuilding == null)
         {
-            isWaveRunning = false;
-            ClearActiveWaveTargetMarker();
+            executionCoordinator.CancelActiveWaveState();
+            objectiveDirector.ClearActiveTarget();
+            objectiveDirector.HideObjective();
 
-            if (buildingObjectiveUI != null)
+            enemyRoster?.AssignTargetBuildingToAliveEnemies(null);
+            if (playerWasKilled)
             {
-                buildingObjectiveUI.Hide();
+                enemyRoster?.SendAliveEnemiesToSpawnAndDespawn(spawnPoints, spawnFeedback);
             }
-
-            AssignTargetBuildingToAliveEnemies(null);
-            aliveEnemyChases.Clear();
+            else
+            {
+                enemyRoster?.SendAliveEnemiesToControlledIdle(formationPlanner, destroyedBuilding);
+            }
 
             if (activeWaveCoroutine != null)
             {
@@ -364,336 +222,124 @@ public class WaveSpawner : MonoBehaviour
                 activeWaveCoroutine = null;
             }
 
-            gameOverMenuController?.ShowGameOverFromExternal();
-            return;
-        }
-
-        currentWaveIndex = nextWaveIndex;
-        Wave nextWave = waves[currentWaveIndex];
-
-        if (activeWaveCoroutine != null)
-        {
-            StopCoroutine(activeWaveCoroutine);
-            activeWaveCoroutine = null;
-        }
-
-        isWaveRunning = false;
-        SetActiveWaveTargetBuilding(nextWave.targetBuilding);
-
-        if (buildingObjectiveUI != null)
-        {
-            buildingObjectiveUI.ShowBuilding(activeWaveTargetBuilding);
-        }
-
-        AssignTargetBuildingToAliveEnemies(activeWaveTargetBuilding);
-        StartNextWave();
-    }
-
-    private void SetActiveWaveTargetBuilding(DefendableBuilding building)
-    {
-        if (activeWaveTargetBuilding == building)
-            return;
-
-        if (activeWaveTargetBuilding != null)
-        {
-            activeWaveTargetBuilding.OnDestroyed -= HandleActiveWaveTargetDestroyed;
-            activeWaveTargetBuilding.StopRoundMarkerVfx();
-        }
-
-        activeWaveTargetBuilding = building;
-
-        if (activeWaveTargetBuilding == null)
-            return;
-
-        activeWaveTargetBuilding.OnDestroyed -= HandleActiveWaveTargetDestroyed;
-        activeWaveTargetBuilding.OnDestroyed += HandleActiveWaveTargetDestroyed;
-        activeWaveTargetBuilding.PlayRoundMarkerVfx();
-    }
-
-    private void AssignTargetBuildingToAliveEnemies(DefendableBuilding building)
-    {
-        aliveEnemyChases.RemoveAll(chase => chase == null);
-
-        for (int i = 0; i < aliveEnemyChases.Count; i++)
-        {
-            aliveEnemyChases[i].SetTargetBuilding(building);
-        }
-    }
-
-    private int GetNextPlayableWaveIndex(int startIndex)
-    {
-        if (waves == null || waves.Length == 0)
-            return -1;
-
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
-        {
-            Wave wave = waves[i];
-
-            if (wave == null || wave.enemyPrefab == null || wave.targetBuilding == null)
-                continue;
-
-            if (wave.targetBuilding.IsDestroyed)
-                continue;
-
-            return i;
-        }
-
-        return -1;
-    }
-
-    private IEnumerator PreloadWaveMusicCoroutine(int startIndex, float progressStart = -1f, float progressEnd = -1f)
-    {
-        if (waves == null || waves.Length == 0)
-        {
-            TrySetLoadingProgress(progressEnd);
-            yield break;
-        }
-
-        HashSet<AudioClip> loadedClips = new HashSet<AudioClip>();
-        int clipCount = CountUniqueWaveMusicClips(startIndex);
-
-        if (clipCount <= 0)
-        {
-            TrySetLoadingProgress(progressEnd);
-            yield break;
-        }
-
-        yield return null;
-
-        int loadedClipCount = 0;
-
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
-        {
-            AudioClip clip = waves[i] != null ? waves[i].musicClip : null;
-
-            if (clip == null || !loadedClips.Add(clip))
-                continue;
-
-            clip.LoadAudioData();
-
-            while (clip.loadState == AudioDataLoadState.Loading)
+            if (!playerWasKilled)
             {
-                yield return null;
+                gameOverMenuController?.ShowGameOverFromExternal();
             }
-
-            loadedClipCount++;
-            UpdateLoadingProgress(progressStart, progressEnd, loadedClipCount, clipCount);
-            yield return null;
-        }
-    }
-
-    private IEnumerator WarmupWaveAssetsCoroutine(int startIndex, float progressStart = -1f, float progressEnd = -1f)
-    {
-        if (waves == null || waves.Length == 0)
-        {
-            TrySetLoadingProgress(progressEnd);
-            yield break;
+            return;
         }
 
-        yield return null;
-        yield return null;
-
-        int prefabCount = CountUniqueEnemyPrefabs(startIndex);
-        int totalSteps = prefabCount;
-
-        if (spawnFeedback != null && startIndex <= 0)
-        {
-            totalSteps++;
-        }
-
-        if (totalSteps <= 0)
-        {
-            TrySetLoadingProgress(progressEnd);
-            yield break;
-        }
-
-        int completedSteps = 0;
-
-        if (spawnFeedback != null && startIndex <= 0)
-        {
-            yield return spawnFeedback.WarmupAsync();
-            completedSteps++;
-            UpdateLoadingProgress(progressStart, progressEnd, completedSteps, totalSteps);
-        }
-
-        HashSet<GameObject> warmedPrefabs = new HashSet<GameObject>();
-
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
-        {
-            GameObject enemyPrefab = waves[i] != null ? waves[i].enemyPrefab : null;
-
-            if (enemyPrefab == null || !warmedPrefabs.Add(enemyPrefab))
-                continue;
-
-            yield return WarmupEnemyPrefabCoroutine(enemyPrefab);
-            completedSteps++;
-            UpdateLoadingProgress(progressStart, progressEnd, completedSteps, totalSteps);
-            yield return null;
-        }
-    }
-
-    private IEnumerator WarmupEnemyPrefabCoroutine(GameObject enemyPrefab)
-    {
-        Vector3 warmupPosition = GetWarmupPosition();
-        GameObject warmupInstance = Instantiate(
-            enemyPrefab,
-            warmupPosition,
-            Quaternion.identity);
-
-        warmupInstance.SetActive(false);
-        yield return null;
-        Destroy(warmupInstance);
-    }
-
-    private Vector3 GetWarmupPosition()
-    {
-        if (spawnPoints != null)
-        {
-            for (int i = 0; i < spawnPoints.Length; i++)
-            {
-                if (spawnPoints[i] == null)
-                    continue;
-
-                Vector3 candidate = spawnPoints[i].transform.position;
-
-                if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, 2f, NavMesh.AllAreas))
-                {
-                    return hit.position;
-                }
-            }
-        }
-
-        if (NavMesh.SamplePosition(transform.position, out NavMeshHit fallbackHit, 5f, NavMesh.AllAreas))
-        {
-            return fallbackHit.position;
-        }
-
-        return transform.position;
+        executionCoordinator.AddPendingSpawns(extraEnemiesPerDestroyedBuilding);
+        objectiveDirector.SetActiveTargetBuilding(nextTargetBuilding);
+        objectiveDirector.ShowActiveTarget();
+        enemyRoster?.AssignTargetBuildingToAliveEnemies(objectiveDirector.ActiveTargetBuilding);
     }
 
     private IEnumerator StartupWarmupCoroutine()
     {
-        float progressStart = loadingPanel != null && loadingPanel.IsPersistentTransitionInstance
-            ? TransitionSceneLoadShare
-            : 0f;
+        if (startupCoordinator == null)
+            yield break;
 
-        float musicProgressEnd = loadingPanel != null && loadingPanel.IsPersistentTransitionInstance
-            ? Mathf.Lerp(TransitionSceneLoadShare, WarmupCompletionTarget, 0.5f)
-            : 0.45f;
-
-        float assetProgressEnd = loadingPanel != null && loadingPanel.IsPersistentTransitionInstance
-            ? WarmupCompletionTarget
-            : 0.9f;
-
-        TrySetLoadingProgress(progressStart);
-        yield return null;
-
-        if (preloadWaveMusicOnStart)
-        {
-            yield return PreloadWaveMusicCoroutine(0, progressStart, musicProgressEnd);
-        }
-        else
-        {
-            TrySetLoadingProgress(musicProgressEnd);
-        }
-
-        if (warmupWaveAssetsInBackground)
-        {
-            yield return WarmupWaveAssetsCoroutine(0, musicProgressEnd, assetProgressEnd);
-        }
-        else
-        {
-            TrySetLoadingProgress(assetProgressEnd);
-        }
-
-        yield return null;
+        yield return startupCoordinator.RunStartupWarmup();
     }
 
     private IEnumerator FinishLoadingPanelCoroutine()
     {
-        if (loadingPanel == null)
+        if (startupCoordinator == null)
             yield break;
 
-        float startProgress = loadingPanel.CurrentProgress;
-        float remainingVisibleTime = loadingPanel.GetRemainingVisibleTime();
+        yield return startupCoordinator.FinishLoadingPanel();
+    }
 
-        if (remainingVisibleTime <= 0f)
-        {
-            loadingPanel.SetProgress(1f);
+    private IEnumerator PreloadUpcomingWaveContentCoroutine(int startIndex)
+    {
+        if (startupCoordinator == null)
             yield break;
-        }
 
-        float elapsed = 0f;
-
-        while (elapsed < remainingVisibleTime)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / remainingVisibleTime);
-            loadingPanel.SetProgress(Mathf.Lerp(startProgress, 1f, t));
-            yield return null;
-        }
-
-        loadingPanel.SetProgress(1f);
+        yield return startupCoordinator.PreloadUpcomingContent(startIndex);
     }
 
-    private void TrySetLoadingProgress(float progress)
+    private void RefreshEnemyFormation()
     {
-        if (loadingPanel == null || progress < 0f)
+        if (formationPlanner == null || objectiveDirector == null || enemyRoster == null)
             return;
 
-        loadingPanel.SetProgress(progress);
-    }
-
-    private void UpdateLoadingProgress(float progressStart, float progressEnd, int completedSteps, int totalSteps)
-    {
-        if (loadingPanel == null || progressStart < 0f || progressEnd < progressStart || totalSteps <= 0)
-            return;
-
-        float t = Mathf.Clamp01((float)completedSteps / totalSteps);
-        loadingPanel.SetProgress(Mathf.Lerp(progressStart, progressEnd, t));
-    }
-
-    private int CountUniqueWaveMusicClips(int startIndex)
-    {
-        HashSet<AudioClip> uniqueClips = new HashSet<AudioClip>();
-
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
-        {
-            AudioClip clip = waves[i] != null ? waves[i].musicClip : null;
-
-            if (clip != null)
-            {
-                uniqueClips.Add(clip);
-            }
-        }
-
-        return uniqueClips.Count;
-    }
-
-    private int CountUniqueEnemyPrefabs(int startIndex)
-    {
-        HashSet<GameObject> uniquePrefabs = new HashSet<GameObject>();
-
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
-        {
-            GameObject enemyPrefab = waves[i] != null ? waves[i].enemyPrefab : null;
-
-            if (enemyPrefab != null)
-            {
-                uniquePrefabs.Add(enemyPrefab);
-            }
-        }
-
-        return uniquePrefabs.Count;
+        List<EnemyChase> chases = new List<EnemyChase>(enemyRoster.AliveEnemyChases);
+        formationPlanner.AssignFormation(chases, objectiveDirector.ActiveTargetBuilding);
     }
 
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
+        EnsureDefendableBuildingsFromConfig();
+        RebuildEnemyRoster();
+        RebuildStaticCoordinators();
+        RebuildRuntimeCoordinators();
+    }
 
+    private void ResolveSceneReferences()
+    {
+        if (buildingObjectiveUI == null)
+        {
+            buildingObjectiveUI = GetComponentInChildren<UIBuildingObjective>(true) ??
+                GetComponentInParent<UIBuildingObjective>() ??
+                FindFirstObjectByType<UIBuildingObjective>(FindObjectsInactive.Include);
+        }
+
+        if (gameOverMenuController == null)
+        {
+            gameOverMenuController = GetComponentInChildren<GameOverMenuController>(true) ??
+                GetComponentInParent<GameOverMenuController>() ??
+                FindFirstObjectByType<GameOverMenuController>(FindObjectsInactive.Include);
+        }
+
+        if (playerHealth == null)
+        {
+            playerHealth = GetComponentInChildren<PlayerHealth>(true) ??
+                GetComponentInParent<PlayerHealth>() ??
+                FindFirstObjectByType<PlayerHealth>(FindObjectsInactive.Include);
+        }
+
+        if (defendableBuildings == null || defendableBuildings.Length == 0)
+        {
+            defendableBuildings = GetComponentsInChildren<DefendableBuilding>(true);
+
+            if (defendableBuildings == null || defendableBuildings.Length == 0)
+            {
+                defendableBuildings = FindObjectsByType<DefendableBuilding>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            }
+        }
+    }
+
+    private void ResolveRuntimeReferences()
+    {
+        if (spawnFeedback == null)
+        {
+            spawnFeedback = GetComponent<EnemySpawnFeedback>();
+        }
+
+        if (musicPlayer == null)
+        {
+            musicPlayer = GetComponentInChildren<MainMenuMusicPlayer>(true) ??
+                GetComponentInParent<MainMenuMusicPlayer>() ??
+                FindFirstObjectByType<MainMenuMusicPlayer>();
+        }
+
+        loadingPanel = UILoading.ResolveActiveInstance() ?? loadingPanel;
+
+        if (loadingPanel == null)
+        {
+            loadingPanel = GetComponentInChildren<UILoading>(true) ??
+                GetComponentInParent<UILoading>() ??
+                FindFirstObjectByType<UILoading>(FindObjectsInactive.Include);
+        }
+    }
+
+    private void EnsureDefendableBuildingsFromConfig()
+    {
         if ((defendableBuildings == null || defendableBuildings.Length == 0) && waveSetConfig != null)
         {
-            defendableBuildings = BuildUniqueBuildingsFromConfig(waveSetConfig);
+            defendableBuildings = WaveConfigMapper.BuildUniqueBuildingsFromConfig(waveSetConfig);
         }
     }
 
@@ -707,60 +353,149 @@ public class WaveSpawner : MonoBehaviour
         roundMusicVolume = waveSetConfig.roundMusicVolume;
         preloadWaveMusicOnStart = waveSetConfig.preloadWaveMusicOnStart;
         warmupWaveAssetsInBackground = waveSetConfig.warmupWaveAssetsInBackground;
-        waves = BuildWavesFromConfig(waveSetConfig);
-        defendableBuildings = BuildUniqueBuildingsFromConfig(waveSetConfig);
+        waves = WaveConfigMapper.BuildWavesFromConfig(waveSetConfig);
+        defendableBuildings = WaveConfigMapper.BuildUniqueBuildingsFromConfig(waveSetConfig);
     }
 
-    private DefendableBuilding[] BuildUniqueBuildingsFromConfig(WaveSetConfig config)
+    private void RebuildStaticCoordinators()
     {
-        if (config == null || config.waves == null)
-            return Array.Empty<DefendableBuilding>();
+        RebuildFormationPlanner();
+        RebuildObjectiveDirector();
+        RebuildProgressionCoordinator();
+    }
 
-        HashSet<DefendableBuilding> uniqueBuildings = new HashSet<DefendableBuilding>();
+    private void RebuildRuntimeCoordinators()
+    {
+        RebuildExecutionCoordinator();
+        RebuildStartupCoordinator();
+    }
 
-        for (int i = 0; i < config.waves.Length; i++)
+    private void RebuildEnemyRoster()
+    {
+        if (enemyRoster != null)
         {
-            DefendableBuilding building = config.waves[i] != null ? config.waves[i].targetBuilding : null;
-
-            if (building != null)
-            {
-                uniqueBuildings.Add(building);
-            }
+            enemyRoster.RosterChanged -= RefreshEnemyFormation;
+            enemyRoster.Clear();
         }
 
-        DefendableBuilding[] result = new DefendableBuilding[uniqueBuildings.Count];
-        uniqueBuildings.CopyTo(result);
-        return result;
+        enemyRoster = new WaveEnemyRoster();
+        enemyRoster.RosterChanged += RefreshEnemyFormation;
     }
 
-    private Wave[] BuildWavesFromConfig(WaveSetConfig config)
+    private void RebuildExecutionCoordinator()
     {
-        if (config == null || config.waves == null)
-            return Array.Empty<Wave>();
+        executionCoordinator = new WaveExecutionCoordinator(
+            spawnPoints,
+            timeBetweenWaves,
+            uiWave,
+            spawnFeedback,
+            musicPlayer,
+            roundMusicVolume
+        );
+    }
 
-        Wave[] convertedWaves = new Wave[config.waves.Length];
+    private void RebuildFormationPlanner()
+    {
+        formationPlanner = new WaveFormationPlanner(
+            defendableBuildings,
+            assaultGroupSizeRange,
+            supportPointDistanceFromTarget,
+            supportPointRandomOffset,
+            destroyedBuildingAvoidanceRadius,
+            assaultSurroundRadius,
+            assaultPointRandomOffset
+        );
+    }
 
-        for (int i = 0; i < config.waves.Length; i++)
+    private void RebuildObjectiveDirector()
+    {
+        if (objectiveDirector != null)
         {
-            WaveSetConfig.WaveDefinition definition = config.waves[i];
-
-            if (definition == null)
-            {
-                convertedWaves[i] = null;
-                continue;
-            }
-
-            convertedWaves[i] = new Wave
-            {
-                waveName = definition.waveName,
-                enemyPrefab = definition.enemyPrefab,
-                targetBuilding = definition.targetBuilding,
-                enemyCount = definition.enemyCount,
-                timeBetweenSpawns = definition.timeBetweenSpawns,
-                musicClip = definition.musicClip
-            };
+            objectiveDirector.OnActiveTargetDestroyed -= HandleActiveWaveTargetDestroyed;
+            objectiveDirector.ClearActiveTarget();
         }
 
-        return convertedWaves;
+        objectiveDirector = new WaveObjectiveDirector(defendableBuildings, buildingObjectiveUI);
+        objectiveDirector.OnActiveTargetDestroyed += HandleActiveWaveTargetDestroyed;
     }
+
+    private void RebuildProgressionCoordinator()
+    {
+        if (progressionCoordinator == null)
+        {
+            progressionCoordinator = new WaveProgressionCoordinator(waves);
+            return;
+        }
+
+        progressionCoordinator.SetWaves(waves);
+    }
+
+    private void RebuildStartupCoordinator()
+    {
+        startupCoordinator = new WaveStartupCoordinator(
+            waves,
+            spawnPoints,
+            spawnFeedback,
+            loadingPanel,
+            preloadWaveMusicOnStart,
+            warmupWaveAssetsInBackground,
+            TransitionSceneLoadShare,
+            WarmupCompletionTarget
+        );
+    }
+
+    private void RegisterSpawnedEnemyChase(EnemyChase enemyChase)
+    {
+        enemyRoster?.RegisterSpawnedEnemyChase(enemyChase);
+    }
+
+    private void HandleEnemySpawnedEvent(EnemySpawnData spawnData)
+    {
+        OnEnemySpawned?.Invoke(spawnData);
+    }
+
+    private void RegisterSpawnedEnemyHealth(EnemyHealth enemyHealth)
+    {
+        enemyRoster?.RegisterSpawnedEnemyHealth(enemyHealth);
+    }
+
+    private int PruneDeadEnemyReferencesAndGetAliveCount()
+    {
+        return enemyRoster != null ? enemyRoster.PruneDeadEnemyReferencesAndGetAliveCount() : 0;
+    }
+
+    private void SubscribeToPlayerDeath()
+    {
+        if (playerHealth == null)
+            return;
+
+        playerHealth.OnDied -= HandlePlayerDied;
+        playerHealth.OnDied += HandlePlayerDied;
+    }
+
+    private void UnsubscribeFromPlayerDeath()
+    {
+        if (playerHealth == null)
+            return;
+
+        playerHealth.OnDied -= HandlePlayerDied;
+    }
+
+    private void HandlePlayerDied()
+    {
+        playerWasKilled = true;
+    }
+
+    private void HandleWaveCompleted()
+    {
+        activeWaveCoroutine = null;
+        StartNextWave();
+    }
+
+    private void HandleWaveAborted()
+    {
+        activeWaveCoroutine = null;
+        gameOverMenuController?.ShowGameOverFromExternal();
+    }
+
 }

@@ -48,7 +48,12 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
         IsDead = true;
         OnEnemyDied?.Invoke(this);
-        Destroy(gameObject);
+        GameObject owningEnemyObject = ResolveOwningEnemyObject();
+
+        if (owningEnemyObject != null)
+        {
+            Destroy(owningEnemyObject);
+        }
     }
 
     private void OnValidate()
@@ -62,5 +67,21 @@ public class EnemyHealth : MonoBehaviour, IDamageable
             return;
 
         maxHealth = enemyConfig.maxHealth;
+    }
+
+    private GameObject ResolveOwningEnemyObject()
+    {
+        EnemyChase enemyChase = GetComponent<EnemyChase>() ??
+            GetComponentInParent<EnemyChase>() ??
+            GetComponentInChildren<EnemyChase>(true);
+
+        if (enemyChase != null)
+        {
+            Transform chaseRoot = enemyChase.transform.root;
+            return chaseRoot != null ? chaseRoot.gameObject : enemyChase.gameObject;
+        }
+
+        Transform currentRoot = transform.root;
+        return currentRoot != null ? currentRoot.gameObject : gameObject;
     }
 }

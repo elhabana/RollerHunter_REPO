@@ -1383,7 +1383,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 087a040f0d2d4cfe98fed1cf797ad130, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuButtonHoverSound
-  audioSource: {fileID: 0}
+  audioSource: {fileID: 927413659}
   hoverClip: {fileID: 8300000, guid: 11441eedfae7ce74f9e43fc73e624cf0, type: 3}
   hoverVolume: 0.35
 --- !u!114 &735782392
@@ -1407,11 +1407,11 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.972549, g: 0.4, b: 0.4, a: 1}
-    m_HighlightedColor: {r: 0.99215686, g: 0.5294118, b: 0.5294118, a: 1}
-    m_PressedColor: {r: 0.74509805, g: 0.3137255, b: 0.3137255, a: 1}
-    m_SelectedColor: {r: 0.972549, g: 0.4, b: 0.4, a: 1}
-    m_DisabledColor: {r: 0.3019608, g: 0.11764706, b: 0.11764706, a: 0.5019608}
+    m_NormalColor: {r: 0.12156863, g: 0.5803922, b: 0.50980395, a: 1}
+    m_HighlightedColor: {r: 0.16862746, g: 0.75686276, b: 0.6627451, a: 1}
+    m_PressedColor: {r: 0.10980392, g: 0.47058824, b: 0.42352942, a: 1}
+    m_SelectedColor: {r: 0.12941177, g: 0.5882353, b: 0.5176471, a: 1}
+    m_DisabledColor: {r: 0.039215688, g: 0.34509805, b: 0.3372549, a: 0.5019608}
     m_ColorMultiplier: 1.3
     m_FadeDuration: 0.1
   m_SpriteState:
@@ -1701,7 +1701,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 087a040f0d2d4cfe98fed1cf797ad130, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuButtonHoverSound
-  audioSource: {fileID: 0}
+  audioSource: {fileID: 927413659}
   hoverClip: {fileID: 8300000, guid: 11441eedfae7ce74f9e43fc73e624cf0, type: 3}
   hoverVolume: 0.35
 --- !u!1 &832575517
@@ -1904,8 +1904,6 @@ GameObject:
   - component: {fileID: 927413656}
   - component: {fileID: 927413655}
   - component: {fileID: 927413658}
-  - component: {fileID: 927413659}
-  - component: {fileID: 927413661}
   - component: {fileID: 927413662}
   - component: {fileID: 927413663}
   m_Layer: 0
@@ -2028,7 +2026,7 @@ AudioSource:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 927413653}
+  m_GameObject: {fileID: 2147000001}
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
@@ -2125,7 +2123,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 927413653}
+  m_GameObject: {fileID: 2147000001}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5ddac3bcfe664f9fa0da8e0e60a0db9e, type: 3}
@@ -2822,7 +2820,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 087a040f0d2d4cfe98fed1cf797ad130, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuButtonHoverSound
-  audioSource: {fileID: 0}
+  audioSource: {fileID: 927413659}
   hoverClip: {fileID: 8300000, guid: 11441eedfae7ce74f9e43fc73e624cf0, type: 3}
   hoverVolume: 0.35
 --- !u!114 &1233236598
@@ -2846,11 +2844,11 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.972549, g: 0.4, b: 0.4, a: 1}
-    m_HighlightedColor: {r: 0.99215686, g: 0.5294118, b: 0.5294118, a: 1}
-    m_PressedColor: {r: 0.74509805, g: 0.3137255, b: 0.3137255, a: 1}
-    m_SelectedColor: {r: 0.972549, g: 0.4, b: 0.4, a: 1}
-    m_DisabledColor: {r: 0.3019608, g: 0.11764706, b: 0.11764706, a: 0.5019608}
+    m_NormalColor: {r: 0.12156863, g: 0.5803922, b: 0.50980395, a: 1}
+    m_HighlightedColor: {r: 0.16862746, g: 0.75686276, b: 0.6627451, a: 1}
+    m_PressedColor: {r: 0.10980392, g: 0.47058824, b: 0.42352942, a: 1}
+    m_SelectedColor: {r: 0.12941177, g: 0.5882353, b: 0.5176471, a: 1}
+    m_DisabledColor: {r: 0.039215688, g: 0.34509805, b: 0.3372549, a: 0.5019608}
     m_ColorMultiplier: 1.3
     m_FadeDuration: 0.1
   m_SpriteState:
@@ -3359,7 +3357,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 087a040f0d2d4cfe98fed1cf797ad130, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuButtonHoverSound
-  audioSource: {fileID: 0}
+  audioSource: {fileID: 927413659}
   hoverClip: {fileID: 8300000, guid: 11441eedfae7ce74f9e43fc73e624cf0, type: 3}
   hoverVolume: 0.35
 --- !u!114 &1425916422
@@ -3729,7 +3727,41 @@ Transform:
   m_Children:
   - {fileID: 927413654}
   - {fileID: 1850970638}
+  - {fileID: 2147000002}
   m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2147000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2147000002}
+  - component: {fileID: 927413659}
+  - component: {fileID: 927413661}
+  m_Layer: 0
+  m_Name: MainMenuAudio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2147000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2147000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1590380534}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1606396664
 GameObject:
@@ -3796,7 +3828,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 10907, guid: 0000000000000000f000000000000000, type: 0}
+  m_Sprite: {fileID: 0}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4524,8 +4556,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8434fed62aeded042bf1477afc77c686, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuOptions
-  optionsMenu: {fileID: 0}
-  mainMenu: {fileID: 0}
+  optionsMenu: {fileID: 1850970637}
+  mainMenu: {fileID: 927413653}
 --- !u!114 &1850970640
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5094,7 +5126,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 087a040f0d2d4cfe98fed1cf797ad130, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuButtonHoverSound
-  audioSource: {fileID: 0}
+  audioSource: {fileID: 927413659}
   hoverClip: {fileID: 8300000, guid: 11441eedfae7ce74f9e43fc73e624cf0, type: 3}
   hoverVolume: 0.35
 --- !u!1 &2141674269

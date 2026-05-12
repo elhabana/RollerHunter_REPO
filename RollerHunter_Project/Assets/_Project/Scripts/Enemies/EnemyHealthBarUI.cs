@@ -10,6 +10,8 @@ public class EnemyHealthBarUI : MonoBehaviour
     [SerializeField] private Transform barRoot;
     [SerializeField] private Transform fillTransform;
     [SerializeField] private Renderer fillRenderer;
+    [SerializeField] private CameraController targetCameraController;
+    [SerializeField] private Camera targetCamera;
 
     [Header("Behavior")]
     [SerializeField] private float hideDelay = 1.4f;
@@ -22,7 +24,6 @@ public class EnemyHealthBarUI : MonoBehaviour
     private Vector3 initialFillScale;
     private Vector3 initialFillLocalPosition;
     private float visibleUntilTime;
-    private Camera targetCamera;
     private bool hasTakenDamage;
     private MaterialPropertyBlock fillPropertyBlock;
     private float nextCameraRefreshTime;
@@ -31,7 +32,9 @@ public class EnemyHealthBarUI : MonoBehaviour
     {
         if (enemyHealth == null)
         {
-            enemyHealth = GetComponent<EnemyHealth>();
+            enemyHealth = GetComponent<EnemyHealth>() ??
+                GetComponentInParent<EnemyHealth>() ??
+                GetComponentInChildren<EnemyHealth>(true);
         }
 
         if (fillTransform != null)
@@ -173,11 +176,16 @@ public class EnemyHealthBarUI : MonoBehaviour
 
         nextCameraRefreshTime = Time.unscaledTime + 0.5f;
 
-        CameraController playerCameraController = FindFirstObjectByType<CameraController>();
-
-        if (playerCameraController != null)
+        if (targetCameraController == null)
         {
-            Camera playerCamera = playerCameraController.GetComponentInChildren<Camera>(true);
+            targetCameraController = GetComponent<CameraController>() ??
+                GetComponentInParent<CameraController>() ??
+                FindFirstObjectByType<CameraController>();
+        }
+
+        if (targetCameraController != null)
+        {
+            Camera playerCamera = targetCameraController.GetComponentInChildren<Camera>(true);
 
             if (playerCamera != null && playerCamera.isActiveAndEnabled)
             {
@@ -186,10 +194,11 @@ public class EnemyHealthBarUI : MonoBehaviour
             }
         }
 
-        targetCamera = Camera.main;
-
-        if (targetCamera != null)
+        if (Camera.main != null && Camera.main.isActiveAndEnabled)
+        {
+            targetCamera = Camera.main;
             return;
+        }
 
         Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 

@@ -1,8 +1,17 @@
 using UnityEngine;
 using UnityEngine.AI;
+using System.Collections.Generic;
 
 public class EnemyChase : MonoBehaviour
 {
+    private static readonly List<EnemyChase> ActiveEnemyChases = new List<EnemyChase>();
+
+    public enum TacticalRole
+    {
+        Assault,
+        Support
+    }
+
     [Header("References")]
     [SerializeField] private EnemyDetection detectionRange;
     [SerializeField] private NavMeshAgent agent;
@@ -24,6 +33,29 @@ public class EnemyChase : MonoBehaviour
     [SerializeField] private float roamRadius = 12f;
     [SerializeField] private float roamArrivalDistance = 1f;
     [SerializeField] private Vector2 roamPauseRange = new Vector2(0.5f, 1.5f);
+    [SerializeField] private float controlledIdleRadius = 4f;
+    [SerializeField] private float controlledIdlePause = 1.5f;
+
+    [Header("Support")]
+    [SerializeField] private float supportHoldDistance = 2f;
+    [SerializeField] private float supportPointTolerance = 1.2f;
+    [SerializeField] private float supportOrbitRadius = 2.5f;
+    [SerializeField] private float supportRepathInterval = 0.75f;
+    [SerializeField] private float supportPlayerFlankDistance = 4f;
+    [SerializeField] private float supportPlayerFlankRefreshInterval = 0.5f;
+
+    [Header("Assault")]
+    [SerializeField] private float assaultHoldDistance = 1.5f;
+    [SerializeField] private float assaultAnchorTolerance = 1.75f;
+    [SerializeField] private float assaultOrbitRadius = 2f;
+    [SerializeField] private float assaultRepathInterval = 0.6f;
+
+    [Header("Spawn Return")]
+    [SerializeField] private float spawnReturnArrivalDistance = 1.2f;
+    [SerializeField] private float spawnReturnRepathInterval = 0.5f;
+
+    [Header("Alert")]
+    [SerializeField] private float alertChaseDuration = 6f;
 
     [Header("Hit Recoil")]
     [SerializeField] private float hitRecoilDistance = 2f;
@@ -32,10 +64,24 @@ public class EnemyChase : MonoBehaviour
     private float nextUpdateTime;
     private float nextRoamTime;
     private float retreatUntilTime;
+    private float nextSupportRefreshTime;
+    private float nextAssaultRefreshTime;
+    private float alertUntilTime;
     private Vector3 roamOrigin;
     private Vector3 retreatDestination;
     private Vector3 lastRequestedDestination;
+    private Vector3 supportPosition;
+    private Vector3 controlledIdleCenter;
     private bool hasRequestedDestination;
+    private bool hasSupportPosition;
+    private bool isInControlledIdle;
+    private bool isReturningToSpawn;
+    private TacticalRole tacticalRole = TacticalRole.Assault;
+    private TacticalRole roleBeforeForcedAggro = TacticalRole.Assault;
+    private PlayerHealth forcedPlayerTarget;
+    private Vector3 spawnReturnDestination;
+    private SpawnPoint spawnReturnPoint;
+    private EnemySpawnFeedback spawnReturnFeedback;
 
     private void Reset()
     {
@@ -72,6 +118,37 @@ public class EnemyChase : MonoBehaviour
         roamOrigin = transform.position;
     }
 
+    private void OnEnable()
+    {
+        if (!ActiveEnemyChases.Contains(this))
+        {
+            ActiveEnemyChases.Add(this);
+        }
+    }
+
+    private void OnDisable()
+    {
+        ActiveEnemyChases.Remove(this);
+    }
+
+    public static void GetActiveChases(List<EnemyChase> results)
+    {
+        if (results == null)
+            return;
+
+        results.Clear();
+
+        for (int i = 0; i < ActiveEnemyChases.Count; i++)
+        {
+            EnemyChase enemyChase = ActiveEnemyChases[i];
+
+            if (enemyChase == null || !enemyChase.isActiveAndEnabled)
+                continue;
+
+            results.Add(enemyChase);
+        }
+    }
+
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
@@ -85,7 +162,13 @@ public class EnemyChase : MonoBehaviour
         if (!agent.isOnNavMesh && !TryRecoverToNavMesh())
             return;
 
-        PlayerHealth target = detectionRange != null ? detectionRange.CurrentTarget : null;
+        if (isReturningToSpawn)
+        {
+            UpdateSpawnReturn();
+            return;
+        }
+
+        PlayerHealth target = ResolvePlayerTarget();
 
         if (target != null && !target.IsDead)
         {
@@ -95,11 +178,17 @@ public class EnemyChase : MonoBehaviour
 
         if (targetBuilding == null || targetBuilding.IsDestroyed)
         {
+            if (isInControlledIdle)
+            {
+                UpdateControlledIdle();
+                return;
+            }
+
             UpdateRoaming();
             return;
         }
 
-        UpdateBuildingChase(targetBuilding.transform);
+        UpdateAssaultBuildingChase();
     }
 
     private void UpdateRoaming()
@@ -198,6 +287,25 @@ public class EnemyChase : MonoBehaviour
         nextRoamTime = Time.time + 0.5f;
     }
 
+    private void RequestControlledIdleDestination(bool force)
+    {
+        Vector3 idleCenter = controlledIdleCenter == Vector3.zero ? transform.position : controlledIdleCenter;
+
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            Vector2 randomCircle = Random.insideUnitCircle * controlledIdleRadius;
+            Vector3 candidate = idleCenter + new Vector3(randomCircle.x, 0f, randomCircle.y);
+
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, controlledIdleRadius, NavMesh.AllAreas))
+                continue;
+
+            RequestDestination(hit.position, force);
+            return;
+        }
+
+        RequestDestination(transform.position, force);
+    }
+
     private void RotateTowardsTarget(Transform target)
     {
         Vector3 direction = target.position - transform.position;
@@ -230,13 +338,16 @@ public class EnemyChase : MonoBehaviour
         if (agent == null || !agent.isOnNavMesh || hitRecoilDistance <= 0f)
             return;
 
-        Vector3 recoilDirection = transform.position - sourcePosition;
-        recoilDirection.y = 0f;
+        Vector3 directionToSource = sourcePosition - transform.position;
+        directionToSource.y = 0f;
 
-        if (recoilDirection.sqrMagnitude < 0.001f)
+        if (directionToSource.sqrMagnitude < 0.001f)
             return;
 
-        Vector3 targetPosition = transform.position + (recoilDirection.normalized * hitRecoilDistance);
+        Vector3 forwardToSource = directionToSource.normalized;
+        Vector3 lateralDirection = Vector3.Cross(Vector3.up, forwardToSource).normalized;
+        float lateralSign = Random.value < 0.5f ? -1f : 1f;
+        Vector3 targetPosition = transform.position + (lateralDirection * lateralSign * hitRecoilDistance);
 
         if (!NavMesh.SamplePosition(targetPosition, out NavMeshHit hit, hitRecoilDistance + 0.75f, NavMesh.AllAreas))
             return;
@@ -252,11 +363,76 @@ public class EnemyChase : MonoBehaviour
     public void SetTargetBuilding(DefendableBuilding building)
     {
         targetBuilding = building;
+        isReturningToSpawn = false;
+
+        if (targetBuilding != null)
+        {
+            isInControlledIdle = false;
+        }
+    }
+
+    public void EnterControlledIdle(Vector3 regroupCenter)
+    {
+        controlledIdleCenter = regroupCenter == Vector3.zero ? transform.position : regroupCenter;
+        isInControlledIdle = true;
+        isReturningToSpawn = false;
+        forcedPlayerTarget = null;
+        targetBuilding = null;
+        hasSupportPosition = false;
+        hasRequestedDestination = false;
+        nextRoamTime = 0f;
+        nextUpdateTime = 0f;
+        RequestControlledIdleDestination(true);
+    }
+
+    public void ForceAggroOnPlayer(PlayerHealth playerTarget, float duration)
+    {
+        if (playerTarget == null || playerTarget.IsDead)
+            return;
+
+        isReturningToSpawn = false;
+        if (forcedPlayerTarget == null)
+        {
+            roleBeforeForcedAggro = tacticalRole;
+        }
+
+        forcedPlayerTarget = playerTarget;
+        tacticalRole = TacticalRole.Assault;
+        hasSupportPosition = false;
+        alertUntilTime = Mathf.Max(alertUntilTime, Time.time + Mathf.Max(0f, duration));
+        nextUpdateTime = 0f;
+        nextSupportRefreshTime = 0f;
+    }
+
+    public void SetTacticalRole(TacticalRole role, Vector3 supportAnchor, bool hasAnchor)
+    {
+        tacticalRole = role;
+        hasSupportPosition = hasAnchor;
+        supportPosition = supportAnchor;
+        nextSupportRefreshTime = 0f;
+        nextAssaultRefreshTime = 0f;
     }
 
     public DefendableBuilding GetTargetBuilding()
     {
         return targetBuilding;
+    }
+
+    public void BeginReturnToSpawnAndDespawn(Vector3 destination, SpawnPoint spawnPoint, EnemySpawnFeedback spawnFeedback)
+    {
+        isReturningToSpawn = true;
+        isInControlledIdle = false;
+        forcedPlayerTarget = null;
+        targetBuilding = null;
+        hasSupportPosition = false;
+        hasRequestedDestination = false;
+        nextUpdateTime = 0f;
+        nextSupportRefreshTime = 0f;
+        nextAssaultRefreshTime = 0f;
+        spawnReturnDestination = destination;
+        spawnReturnPoint = spawnPoint;
+        spawnReturnFeedback = spawnFeedback;
+        RequestDestination(destination, true);
     }
 
     private void UpdatePlayerChase(Transform target)
@@ -287,6 +463,162 @@ public class EnemyChase : MonoBehaviour
 
         nextUpdateTime = Time.time + updateRate;
         RequestDestination(target.position, false);
+    }
+
+    private void UpdateAssaultBuildingChase()
+    {
+        if (targetBuilding == null)
+        {
+            UpdateRoaming();
+            return;
+        }
+
+        if (!hasSupportPosition)
+        {
+            UpdateBuildingChase(targetBuilding.transform);
+            return;
+        }
+
+        if (agent.pathPending)
+            return;
+
+        agent.stoppingDistance = assaultHoldDistance;
+
+        Vector3 planarToAnchor = supportPosition - transform.position;
+        planarToAnchor.y = 0f;
+
+        if (planarToAnchor.sqrMagnitude <= assaultAnchorTolerance * assaultAnchorTolerance)
+        {
+            RotateTowardsTarget(targetBuilding.transform);
+
+            if (Time.time >= nextAssaultRefreshTime)
+            {
+                nextAssaultRefreshTime = Time.time + assaultRepathInterval;
+                Vector3 orbitPoint = GetAssaultOrbitPoint();
+                RequestDestination(orbitPoint, true);
+            }
+
+            return;
+        }
+
+        RotateTowardsMovementOrTarget(targetBuilding.transform);
+
+        if (Time.time < nextUpdateTime)
+            return;
+
+        nextUpdateTime = Time.time + updateRate;
+        RequestDestination(supportPosition, false);
+    }
+
+    private void UpdateSupportPlayerChase(Transform target)
+    {
+        agent.stoppingDistance = stopDistance;
+        RotateTowardsMovementOrTarget(target);
+
+        if (Time.time < nextSupportRefreshTime)
+            return;
+
+        nextSupportRefreshTime = Time.time + supportPlayerFlankRefreshInterval;
+        Vector3 flankDestination = GetFlankDestinationAroundPlayer(target);
+        RequestDestination(flankDestination, true);
+    }
+
+    private void UpdateSupportPositioning()
+    {
+        if (!hasSupportPosition)
+        {
+            UpdateBuildingChase(targetBuilding.transform);
+            return;
+        }
+
+        if (agent.pathPending)
+            return;
+
+        agent.stoppingDistance = supportHoldDistance;
+
+        Vector3 planarToSupport = supportPosition - transform.position;
+        planarToSupport.y = 0f;
+
+        if (planarToSupport.sqrMagnitude <= supportPointTolerance * supportPointTolerance)
+        {
+            RotateTowardsTarget(targetBuilding.transform);
+
+            if (Time.time >= nextSupportRefreshTime)
+            {
+                nextSupportRefreshTime = Time.time + supportRepathInterval;
+                Vector3 orbitPoint = GetSupportOrbitPoint();
+                RequestDestination(orbitPoint, true);
+            }
+
+            return;
+        }
+
+        RotateTowardsMovementOrTarget(targetBuilding.transform);
+
+        if (Time.time < nextUpdateTime)
+            return;
+
+        nextUpdateTime = Time.time + updateRate;
+        RequestDestination(supportPosition, false);
+    }
+
+    private void UpdateControlledIdle()
+    {
+        agent.stoppingDistance = 0f;
+
+        if (agent.pathPending)
+            return;
+
+        if (HasReachedCurrentRoamDestination())
+        {
+            if (nextRoamTime <= 0f)
+            {
+                nextRoamTime = Time.time + controlledIdlePause;
+            }
+
+            Vector3 directionToCenter = controlledIdleCenter - transform.position;
+            directionToCenter.y = 0f;
+
+            if (directionToCenter.sqrMagnitude > 0.01f)
+            {
+                RotateTowardsDirection(directionToCenter.normalized);
+            }
+
+            if (Time.time >= nextRoamTime)
+            {
+                RequestControlledIdleDestination(true);
+                nextRoamTime = 0f;
+            }
+
+            return;
+        }
+
+        RotateTowardsVelocity();
+    }
+
+    private void UpdateSpawnReturn()
+    {
+        agent.stoppingDistance = 0f;
+
+        if (agent.pathPending)
+            return;
+
+        Vector3 planarToSpawn = spawnReturnDestination - transform.position;
+        planarToSpawn.y = 0f;
+
+        if (planarToSpawn.sqrMagnitude <= spawnReturnArrivalDistance * spawnReturnArrivalDistance)
+        {
+            CompleteSpawnReturn();
+            return;
+        }
+
+        RotateTowardsVelocity();
+
+        if (Time.time < nextUpdateTime)
+            return;
+
+        nextUpdateTime = Time.time + spawnReturnRepathInterval;
+        RequestDestination(spawnReturnDestination, false);
     }
 
     private void RotateTowardsMovementOrTarget(Transform target)
@@ -331,6 +663,127 @@ public class EnemyChase : MonoBehaviour
         );
     }
 
+    private Vector3 GetSupportOrbitPoint()
+    {
+        if (targetBuilding == null)
+            return supportPosition;
+
+        Vector3 directionToBuilding = targetBuilding.transform.position - supportPosition;
+        directionToBuilding.y = 0f;
+
+        if (directionToBuilding.sqrMagnitude < 0.01f)
+        {
+            directionToBuilding = transform.forward;
+            directionToBuilding.y = 0f;
+        }
+
+        Vector3 forward = directionToBuilding.normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+        float lateralOffset = Random.Range(-supportOrbitRadius, supportOrbitRadius);
+        Vector3 candidate = supportPosition + right * lateralOffset;
+
+        if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, supportOrbitRadius + 1f, NavMesh.AllAreas))
+        {
+            return hit.position;
+        }
+
+        return supportPosition;
+    }
+
+    private Vector3 GetAssaultOrbitPoint()
+    {
+        if (targetBuilding == null)
+            return supportPosition;
+
+        Vector3 directionToBuilding = targetBuilding.transform.position - supportPosition;
+        directionToBuilding.y = 0f;
+
+        if (directionToBuilding.sqrMagnitude < 0.01f)
+        {
+            directionToBuilding = transform.forward;
+            directionToBuilding.y = 0f;
+        }
+
+        Vector3 forward = directionToBuilding.normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+        float lateralOffset = Random.Range(-assaultOrbitRadius, assaultOrbitRadius);
+        Vector3 candidate = supportPosition + right * lateralOffset;
+
+        if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, assaultOrbitRadius + 1f, NavMesh.AllAreas))
+        {
+            return hit.position;
+        }
+
+        return supportPosition;
+    }
+
+    private Vector3 GetFlankDestinationAroundPlayer(Transform playerTarget)
+    {
+        if (playerTarget == null)
+            return transform.position;
+
+        Vector3 toPlayer = playerTarget.position - transform.position;
+        toPlayer.y = 0f;
+
+        if (toPlayer.sqrMagnitude < 0.01f)
+        {
+            toPlayer = transform.forward;
+            toPlayer.y = 0f;
+        }
+
+        Vector3 forward = toPlayer.normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+        float lateralSign = Random.value < 0.5f ? -1f : 1f;
+        float lateralDistance = supportPlayerFlankDistance * Random.Range(0.75f, 1.25f);
+        Vector3 candidate = playerTarget.position + right * lateralDistance * lateralSign - forward * (supportPlayerFlankDistance * 0.35f);
+
+        if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, supportPlayerFlankDistance + 2f, NavMesh.AllAreas))
+        {
+            return hit.position;
+        }
+
+        return playerTarget.position;
+    }
+
+    private PlayerHealth ResolvePlayerTarget()
+    {
+        if (forcedPlayerTarget != null)
+        {
+            if (forcedPlayerTarget.IsDead || Time.time > alertUntilTime)
+            {
+                forcedPlayerTarget = null;
+                tacticalRole = roleBeforeForcedAggro;
+            }
+            else
+            {
+                return forcedPlayerTarget;
+            }
+        }
+
+        PlayerHealth detectedTarget = detectionRange != null ? detectionRange.CurrentTarget : null;
+
+        if (detectedTarget != null && !detectedTarget.IsDead)
+        {
+            return detectedTarget;
+        }
+
+        return null;
+    }
+
+    private void CompleteSpawnReturn()
+    {
+        isReturningToSpawn = false;
+        agent.ResetPath();
+
+        if (spawnReturnFeedback != null)
+        {
+            spawnReturnFeedback.PlaySpawnLikeFeedback(spawnReturnPoint, transform.position, transform.rotation);
+        }
+
+        GameObject owningEnemyObject = transform.root != null ? transform.root.gameObject : gameObject;
+        Destroy(owningEnemyObject);
+    }
+
     private void ApplyConfigIfAssigned()
     {
         if (enemyConfig == null)
@@ -345,6 +798,13 @@ public class EnemyChase : MonoBehaviour
         roamRadius = enemyConfig.roamRadius;
         roamArrivalDistance = enemyConfig.roamArrivalDistance;
         roamPauseRange = enemyConfig.roamPauseRange;
+        supportHoldDistance = enemyConfig.supportHoldDistance;
+        supportPointTolerance = enemyConfig.supportPointTolerance;
+        supportOrbitRadius = enemyConfig.supportOrbitRadius;
+        supportRepathInterval = enemyConfig.supportRepathInterval;
+        supportPlayerFlankDistance = enemyConfig.supportPlayerFlankDistance;
+        supportPlayerFlankRefreshInterval = enemyConfig.supportPlayerFlankRefreshInterval;
+        alertChaseDuration = enemyConfig.alertChaseDuration;
         hitRecoilDistance = enemyConfig.hitRecoilDistance;
         hitRetreatDuration = enemyConfig.hitRetreatDuration;
     }

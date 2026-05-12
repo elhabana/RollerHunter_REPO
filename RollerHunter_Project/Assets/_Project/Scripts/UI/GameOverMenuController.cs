@@ -9,6 +9,11 @@ public class GameOverMenuController : MonoBehaviour
     [Header("References")]
     [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private PlayerDeathCameraSwitch playerDeathCameraSwitch;
+    [SerializeField] private PlayerMovement playerMovement;
+    [SerializeField] private PlayerCombat playerCombat;
+    [SerializeField] private PlayerDash playerDash;
+    [SerializeField] private WeaponShooter weaponShooter;
+    [SerializeField] private CameraController cameraController;
 
     [Header("Scenes")]
     [SerializeField] private string gameplaySceneName = "Gameplay";
@@ -17,33 +22,28 @@ public class GameOverMenuController : MonoBehaviour
     [Header("Behavior")]
     [SerializeField] private bool pauseGameOnPlayerDeath = false;
     [SerializeField] private bool pauseGameOnExternalGameOver = false;
+    [SerializeField] private bool destroyPlayerOnGameOver = true;
 
     private bool hasShownGameOver;
+    private bool isSubscribedToPlayerDeath;
 
     private void Awake()
     {
-        if (playerDeathCameraSwitch == null)
-        {
-            playerDeathCameraSwitch = FindFirstObjectByType<PlayerDeathCameraSwitch>(FindObjectsInactive.Include);
-        }
+        ResolvePlayerReferences();
+        EnsureDeathCameraSwitchReference();
 
         Time.timeScale = 1f;
     }
 
     private void OnEnable()
     {
-        if (playerHealth != null)
-        {
-            playerHealth.OnDied += ShowGameOverFromPlayerDeath;
-        }
+        ResolvePlayerReferences();
+        SubscribeToPlayerDeath();
     }
 
     private void OnDisable()
     {
-        if (playerHealth != null)
-        {
-            playerHealth.OnDied -= ShowGameOverFromPlayerDeath;
-        }
+        UnsubscribeFromPlayerDeath();
     }
 
     public void RestartGameplay()
@@ -68,6 +68,11 @@ public class GameOverMenuController : MonoBehaviour
         ShowGameOver(pauseGameOnExternalGameOver);
     }
 
+    public void ShowGameOverFromPlayerDeathEvent()
+    {
+        ShowGameOver(pauseGameOnPlayerDeath);
+    }
+
     private void ShowGameOverFromPlayerDeath()
     {
         ShowGameOver(pauseGameOnPlayerDeath);
@@ -79,6 +84,8 @@ public class GameOverMenuController : MonoBehaviour
             return;
 
         hasShownGameOver = true;
+        ResolvePlayerReferences();
+        DisablePlayerGameplay();
         EnsureDeathCameraSwitchReference();
 
         if (playerDeathCameraSwitch != null)
@@ -97,6 +104,8 @@ public class GameOverMenuController : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+
+        DestroyPlayerAfterCameraSwitch();
     }
 
     private void LoadScene(string sceneName)
@@ -126,13 +135,114 @@ public class GameOverMenuController : MonoBehaviour
         if (playerDeathCameraSwitch != null)
             return;
 
+        if (playerHealth != null)
+        {
+            playerDeathCameraSwitch = playerHealth.GetComponent<PlayerDeathCameraSwitch>() ??
+                playerHealth.GetComponentInParent<PlayerDeathCameraSwitch>() ??
+                playerHealth.GetComponentInChildren<PlayerDeathCameraSwitch>(true);
+        }
+
+        if (playerDeathCameraSwitch != null)
+            return;
+
         playerDeathCameraSwitch = FindFirstObjectByType<PlayerDeathCameraSwitch>(FindObjectsInactive.Include);
+    }
+
+    private void ResolvePlayerReferences()
+    {
+        if (playerHealth == null)
+        {
+            playerHealth = GetComponent<PlayerHealth>() ??
+                GetComponentInParent<PlayerHealth>() ??
+                GetComponentInChildren<PlayerHealth>(true);
+        }
+
+        if (playerHealth == null)
+        {
+            Transform root = transform.root;
+
+            if (root != null)
+            {
+                playerHealth = root.GetComponentInChildren<PlayerHealth>(true);
+            }
+        }
+
+        if (playerHealth == null)
+        {
+            playerHealth = FindFirstObjectByType<PlayerHealth>(FindObjectsInactive.Include);
+        }
+
+        if (playerHealth == null)
+            return;
+
+        if (playerMovement == null)
+        {
+            playerMovement = playerHealth.GetComponent<PlayerMovement>() ??
+                playerHealth.GetComponentInParent<PlayerMovement>() ??
+                playerHealth.GetComponentInChildren<PlayerMovement>(true);
+        }
+
+        if (playerCombat == null)
+        {
+            playerCombat = playerHealth.GetComponent<PlayerCombat>() ??
+                playerHealth.GetComponentInParent<PlayerCombat>() ??
+                playerHealth.GetComponentInChildren<PlayerCombat>(true);
+        }
+
+        if (playerDash == null)
+        {
+            playerDash = playerHealth.GetComponent<PlayerDash>() ??
+                playerHealth.GetComponentInParent<PlayerDash>() ??
+                playerHealth.GetComponentInChildren<PlayerDash>(true);
+        }
+
+        if (weaponShooter == null)
+        {
+            weaponShooter = playerHealth.GetComponent<WeaponShooter>() ??
+                playerHealth.GetComponentInParent<WeaponShooter>() ??
+                playerHealth.GetComponentInChildren<WeaponShooter>(true);
+        }
+
+        if (cameraController == null)
+        {
+            cameraController = playerHealth.GetComponent<CameraController>() ??
+                playerHealth.GetComponentInParent<CameraController>() ??
+                playerHealth.GetComponentInChildren<CameraController>(true);
+        }
+    }
+
+    private void SubscribeToPlayerDeath()
+    {
+        if (isSubscribedToPlayerDeath || playerHealth == null)
+            return;
+
+        playerHealth.OnDied += ShowGameOverFromPlayerDeath;
+        isSubscribedToPlayerDeath = true;
+    }
+
+    private void UnsubscribeFromPlayerDeath()
+    {
+        if (!isSubscribedToPlayerDeath || playerHealth == null)
+            return;
+
+        playerHealth.OnDied -= ShowGameOverFromPlayerDeath;
+        isSubscribedToPlayerDeath = false;
     }
 
     private void ForceDeadCameraFallback()
     {
-        GameObject deadCameraObject = GameObject.Find(DefaultDeadCameraName);
-        Camera[] sceneCameras = FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        GameObject deadCameraObject = playerDeathCameraSwitch != null
+            ? playerDeathCameraSwitch.DeadCamera
+            : null;
+
+        if (deadCameraObject == null)
+        {
+            deadCameraObject = GameObject.Find(DefaultDeadCameraName);
+        }
+
+        Camera[] sceneCameras = playerHealth != null && playerHealth.transform.root != null
+            ? playerHealth.transform.root.GetComponentsInChildren<Camera>(true)
+            : FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
         for (int i = 0; i < sceneCameras.Length; i++)
         {
@@ -157,12 +267,71 @@ public class GameOverMenuController : MonoBehaviour
 
         if (deadCameraObject == null)
         {
-            GameObject gameplayCameraObject = GameObject.Find(DefaultGameplayCameraName);
+            GameObject gameplayCameraObject = playerDeathCameraSwitch != null
+                ? playerDeathCameraSwitch.GameplayCamera
+                : null;
+
+            if (gameplayCameraObject == null)
+            {
+                gameplayCameraObject = GameObject.Find(DefaultGameplayCameraName);
+            }
 
             if (gameplayCameraObject != null)
             {
                 gameplayCameraObject.SetActive(false);
             }
         }
+    }
+
+    private void DisablePlayerGameplay()
+    {
+        if (playerMovement != null)
+        {
+            Rigidbody playerRigidbody = playerMovement.GetComponent<Rigidbody>();
+
+            if (playerRigidbody != null)
+            {
+                playerRigidbody.linearVelocity = Vector3.zero;
+                playerRigidbody.angularVelocity = Vector3.zero;
+            }
+
+            playerMovement.enabled = false;
+        }
+
+        if (playerCombat != null)
+        {
+            playerCombat.enabled = false;
+        }
+
+        if (playerDash != null)
+        {
+            playerDash.enabled = false;
+        }
+
+        if (weaponShooter != null)
+        {
+            weaponShooter.SetAiming(false);
+            weaponShooter.enabled = false;
+        }
+
+        if (cameraController != null)
+        {
+            cameraController.enabled = false;
+        }
+    }
+
+    private void DestroyPlayerAfterCameraSwitch()
+    {
+        ResolvePlayerReferences();
+
+        if (playerHealth == null)
+            return;
+
+        bool shouldDestroyPlayer = destroyPlayerOnGameOver || playerHealth.DestroyOnDeath;
+
+        if (!shouldDestroyPlayer)
+            return;
+
+        playerHealth.DestroyPlayerObject();
     }
 }

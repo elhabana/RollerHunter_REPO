@@ -15,6 +15,10 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float brakingDeceleration = 20f;
     [SerializeField] private float highSpeedTurnResponsiveness = 3f;
     [SerializeField] private float reverseTurnMultiplier = 0.45f;
+    [SerializeField] [Range(-1f, 1f)] private float turnSpeedLossStartAlignment = 0.35f;
+    [SerializeField] [Range(0f, 1f)] private float sharpTurnSpeedRetention = 0.7f;
+    [SerializeField] [Range(0f, 1f)] private float reverseTurnSpeedRetention = 0.2f;
+    [SerializeField] private float turnSpeedLossDeceleration = 28f;
     [SerializeField] private float airControlPercent = 0.55f;
 
     [Header("Jump")]
@@ -138,10 +142,20 @@ public class PlayerMovement : MonoBehaviour
             float speedStep = acceleration * controlFactor * Time.fixedDeltaTime;
             float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, speedStep);
 
+            if (currentSpeed > 0.01f && alignment < turnSpeedLossStartAlignment)
+            {
+                float turnPenaltyT = Mathf.InverseLerp(turnSpeedLossStartAlignment, -1f, alignment);
+                float retainedSpeed = Mathf.Lerp(sharpTurnSpeedRetention, reverseTurnSpeedRetention, turnPenaltyT);
+                float penalizedTargetSpeed = targetSpeed * retainedSpeed;
+                float turnBrakeStep = turnSpeedLossDeceleration * controlFactor * Time.fixedDeltaTime;
+
+                nextSpeed = Mathf.MoveTowards(nextSpeed, penalizedTargetSpeed, turnBrakeStep);
+            }
+
             if (alignment < -0.15f && currentSpeed > targetSpeed)
             {
                 nextSpeed = Mathf.MoveTowards(
-                    currentSpeed,
+                    nextSpeed,
                     targetSpeed * 0.25f,
                     brakingDeceleration * controlFactor * Time.fixedDeltaTime
                 );

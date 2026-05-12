@@ -69,7 +69,9 @@ public class PlayerShootFeedback : MonoBehaviour
                 spawnPosition,
                 shotData.EndPoint,
                 tracerSpeed,
-                () => HandleTracerArrived(shotData)
+                () => HandleTracerArrived(shotData),
+                shotData.ImpactFollowTarget,
+                shotData.ImpactFollowLocalPoint
             );
         }
         else if (shotData.HasHit)
@@ -86,14 +88,15 @@ public class PlayerShootFeedback : MonoBehaviour
         if (!shotData.HasHit)
             return;
 
+        Vector3 impactPoint = shotData.ResolveImpactPoint();
         weaponShooter?.ApplyDamageFromShot(shotData);
 
         Quaternion impactRotation = shotData.SurfaceNormal.sqrMagnitude > 0.001f
             ? Quaternion.LookRotation(shotData.SurfaceNormal)
             : Quaternion.LookRotation(-shotData.Direction);
 
-        SpawnTimedVfx(impactPrefab, shotData.EndPoint, impactRotation, impactLifetime);
-        PlayClip(impactClip, shotData.EndPoint, impactVolume);
+        SpawnTimedVfx(impactPrefab, impactPoint, impactRotation, impactLifetime);
+        PlayClip(impactClip, impactPoint, impactVolume);
     }
 
     private Vector3 GetSpawnPosition(WeaponShooter.ShotFeedbackData shotData)

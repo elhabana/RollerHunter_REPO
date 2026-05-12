@@ -31,11 +31,6 @@ public class EnemyMeleeAttack : MonoBehaviour
 
         nextAttackTime = Time.time + attackRate;
         target.TakeDamage(damage);
-
-        if (enemyChase != null && currentPlayerTarget != null)
-        {
-            enemyChase.ApplyHitRecoil(currentPlayerTarget.transform.position);
-        }
     }
 
     private void OnTriggerEnter(Collider other)
