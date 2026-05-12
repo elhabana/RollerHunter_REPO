@@ -144,7 +144,7 @@ public class UILoading : MonoBehaviour
         Show(customMessage);
         isPersistentAcrossScenes = true;
         persistentTransitionInstance = this;
-        persistenceRoot = gameObject;
+        persistenceRoot = transform.root != null ? transform.root.gameObject : gameObject;
 
         if (persistenceRoot.transform.parent != null)
         {

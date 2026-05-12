@@ -56,6 +56,7 @@ public class WaveSpawner : MonoBehaviour
     public event Action<EnemySpawnData> OnEnemySpawned;
 
     private readonly List<EnemyHealth> aliveEnemies = new List<EnemyHealth>();
+    private DefendableBuilding activeWaveTargetBuilding;
     private int currentWaveIndex;
     private bool isWaveRunning;
 
@@ -141,6 +142,8 @@ public class WaveSpawner : MonoBehaviour
 
         if (currentWaveIndex >= waves.Length)
         {
+            ClearActiveWaveTargetMarker();
+
             if (uiWave != null)
             {
                 uiWave.HideWaveUI();
@@ -187,6 +190,13 @@ public class WaveSpawner : MonoBehaviour
         isWaveRunning = true;
         aliveEnemies.Clear();
 
+        if (activeWaveTargetBuilding != null && activeWaveTargetBuilding != wave.targetBuilding)
+        {
+            activeWaveTargetBuilding.StopRoundMarkerVfx();
+        }
+
+        activeWaveTargetBuilding = wave.targetBuilding;
+
         if (musicPlayer != null && wave.musicClip != null)
         {
             musicPlayer.FadeToClip(wave.musicClip, roundMusicVolume);
@@ -211,13 +221,10 @@ public class WaveSpawner : MonoBehaviour
 
         if (buildingObjectiveUI != null)
         {
-            Debug.Log($"[WaveSpawner] Ronda {waveNumber} objetivo: '{wave.targetBuilding.DisplayName}'. Preparando UI.", this);
             buildingObjectiveUI.ShowBuilding(wave.targetBuilding);
         }
-        else
-        {
-            Debug.LogWarning($"[WaveSpawner] Ronda {waveNumber} sin referencia a UIBuildingObjective.", this);
-        }
+
+        wave.targetBuilding.PlayRoundMarkerVfx();
 
         for (int enemyIndex = 0; enemyIndex < wave.enemyCount; enemyIndex++)
         {
@@ -280,6 +287,15 @@ public class WaveSpawner : MonoBehaviour
         isWaveRunning = false;
 
         StartNextWave();
+    }
+
+    private void ClearActiveWaveTargetMarker()
+    {
+        if (activeWaveTargetBuilding == null)
+            return;
+
+        activeWaveTargetBuilding.StopRoundMarkerVfx();
+        activeWaveTargetBuilding = null;
     }
 
     private void HandleEnemyDied(EnemyHealth enemy)

@@ -18,19 +18,10 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
         {
             musicPlayer = FindFirstObjectByType<MainMenuMusicPlayer>();
         }
-    }
 
-    private void Start()
-    {
-        if (deadCamera != null)
-        {
-            deadCamera.SetActive(false);
-        }
-
-        if (gameplayCamera != null)
-        {
-            gameplayCamera.SetActive(true);
-        }
+        SetCameraState(gameplayCamera, true);
+        SetCameraState(deadCamera, false);
+        EnsureSingleAudioListener(gameplayCamera);
     }
 
     private void OnEnable()
@@ -51,15 +42,9 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
     private void SwitchToDeadCamera()
     {
-        if (gameplayCamera != null)
-        {
-            gameplayCamera.SetActive(false);
-        }
-
-        if (deadCamera != null)
-        {
-            deadCamera.SetActive(true);
-        }
+        SetCameraState(gameplayCamera, false);
+        SetCameraState(deadCamera, true);
+        EnsureSingleAudioListener(deadCamera);
 
         if (musicPlayer != null && deadCameraMusicClip != null)
         {
@@ -68,5 +53,39 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+    }
+
+    private void SetCameraState(GameObject cameraObject, bool isActive)
+    {
+        if (cameraObject == null)
+            return;
+
+        AudioListener audioListener = cameraObject.GetComponentInChildren<AudioListener>(true);
+
+        if (audioListener != null)
+        {
+            audioListener.enabled = isActive;
+        }
+
+        cameraObject.SetActive(isActive);
+    }
+
+    private void EnsureSingleAudioListener(GameObject preferredCameraObject)
+    {
+        AudioListener preferredListener = preferredCameraObject != null
+            ? preferredCameraObject.GetComponentInChildren<AudioListener>(true)
+            : null;
+
+        AudioListener[] listeners = FindObjectsByType<AudioListener>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int i = 0; i < listeners.Length; i++)
+        {
+            AudioListener listener = listeners[i];
+
+            if (listener == null)
+                continue;
+
+            listener.enabled = listener == preferredListener;
+        }
     }
 }

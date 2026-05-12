@@ -5,6 +5,7 @@ public class UIWave : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private GameObject root;
+    [SerializeField] private GameObject panelWaveTuto;
     [SerializeField] private TMP_Text waveText;
     [SerializeField] private TMP_Text timerText;
 
@@ -34,6 +35,7 @@ public class UIWave : MonoBehaviour
         }
 
         SetVisible(false);
+        SetTutorialVisible(false);
     }
 
     public void ShowWave(int waveNumber)
@@ -46,6 +48,8 @@ public class UIWave : MonoBehaviour
         {
             waveText.text = "Ronda " + waveNumber;
         }
+
+        SetTutorialVisible(waveNumber == 1);
     }
 
     public void SetTimer(float timeLeft)
@@ -67,6 +71,7 @@ public class UIWave : MonoBehaviour
     {
         lastDisplayedSeconds = int.MinValue;
         SetVisible(false);
+        SetTutorialVisible(false);
     }
 
     private void SetVisible(bool visible)
@@ -88,5 +93,13 @@ public class UIWave : MonoBehaviour
         }
 
         root.SetActive(visible);
+    }
+
+    private void SetTutorialVisible(bool visible)
+    {
+        if (panelWaveTuto == null)
+            return;
+
+        panelWaveTuto.SetActive(visible);
     }
 }
