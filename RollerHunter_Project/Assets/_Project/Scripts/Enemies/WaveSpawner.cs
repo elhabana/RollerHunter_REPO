@@ -43,6 +43,10 @@ public class WaveSpawner : MonoBehaviour
     [SerializeField] private UIWave uiWave;
     [SerializeField] private UILoading loadingPanel;
     [SerializeField] private UIBuildingObjective buildingObjectiveUI;
+    [SerializeField] private GameOverMenuController gameOverMenuController;
+
+    [Header("Buildings")]
+    [SerializeField] private DefendableBuilding[] defendableBuildings;
 
     [Header("Presentation")]
     [SerializeField] private EnemySpawnFeedback spawnFeedback;
@@ -56,7 +60,9 @@ public class WaveSpawner : MonoBehaviour
     public event Action<EnemySpawnData> OnEnemySpawned;
 
     private readonly List<EnemyHealth> aliveEnemies = new List<EnemyHealth>();
+    private readonly List<EnemyChase> aliveEnemyChases = new List<EnemyChase>();
     private DefendableBuilding activeWaveTargetBuilding;
+    private Coroutine activeWaveCoroutine;
     private int currentWaveIndex;
     private bool isWaveRunning;
 
@@ -67,6 +73,16 @@ public class WaveSpawner : MonoBehaviour
         if (buildingObjectiveUI == null)
         {
             buildingObjectiveUI = FindFirstObjectByType<UIBuildingObjective>(FindObjectsInactive.Include);
+        }
+
+        if (gameOverMenuController == null)
+        {
+            gameOverMenuController = FindFirstObjectByType<GameOverMenuController>(FindObjectsInactive.Include);
+        }
+
+        if (defendableBuildings == null || defendableBuildings.Length == 0)
+        {
+            defendableBuildings = FindObjectsByType<DefendableBuilding>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
         }
     }
 
@@ -140,7 +156,9 @@ public class WaveSpawner : MonoBehaviour
         if (isWaveRunning)
             return;
 
-        if (currentWaveIndex >= waves.Length)
+        int nextWaveIndex = GetNextPlayableWaveIndex(currentWaveIndex);
+
+        if (nextWaveIndex < 0)
         {
             ClearActiveWaveTargetMarker();
 
@@ -157,8 +175,9 @@ public class WaveSpawner : MonoBehaviour
             return;
         }
 
-        StartCoroutine(SpawnWaveCoroutine(waves[currentWaveIndex], currentWaveIndex + 1, currentWaveIndex));
-        currentWaveIndex++;
+        currentWaveIndex = nextWaveIndex;
+        activeWaveCoroutine = StartCoroutine(SpawnWaveCoroutine(waves[currentWaveIndex], currentWaveIndex + 1, currentWaveIndex));
+        currentWaveIndex = nextWaveIndex + 1;
     }
 
     private IEnumerator SpawnWaveCoroutine(Wave wave, int waveNumber, int waveIndex)
@@ -188,14 +207,8 @@ public class WaveSpawner : MonoBehaviour
         }
 
         isWaveRunning = true;
-        aliveEnemies.Clear();
 
-        if (activeWaveTargetBuilding != null && activeWaveTargetBuilding != wave.targetBuilding)
-        {
-            activeWaveTargetBuilding.StopRoundMarkerVfx();
-        }
-
-        activeWaveTargetBuilding = wave.targetBuilding;
+        SetActiveWaveTargetBuilding(wave.targetBuilding);
 
         if (musicPlayer != null && wave.musicClip != null)
         {
@@ -221,10 +234,8 @@ public class WaveSpawner : MonoBehaviour
 
         if (buildingObjectiveUI != null)
         {
-            buildingObjectiveUI.ShowBuilding(wave.targetBuilding);
+            buildingObjectiveUI.ShowBuilding(activeWaveTargetBuilding);
         }
-
-        wave.targetBuilding.PlayRoundMarkerVfx();
 
         for (int enemyIndex = 0; enemyIndex < wave.enemyCount; enemyIndex++)
         {
@@ -252,7 +263,8 @@ public class WaveSpawner : MonoBehaviour
 
             if (enemyChase != null)
             {
-                enemyChase.SetTargetBuilding(wave.targetBuilding);
+                enemyChase.SetTargetBuilding(activeWaveTargetBuilding);
+                aliveEnemyChases.Add(enemyChase);
             }
 
             OnEnemySpawned?.Invoke(new EnemySpawnData
@@ -284,6 +296,7 @@ public class WaveSpawner : MonoBehaviour
             yield return null;
         }
 
+        activeWaveCoroutine = null;
         isWaveRunning = false;
 
         StartNextWave();
@@ -294,6 +307,7 @@ public class WaveSpawner : MonoBehaviour
         if (activeWaveTargetBuilding == null)
             return;
 
+        activeWaveTargetBuilding.OnDestroyed -= HandleActiveWaveTargetDestroyed;
         activeWaveTargetBuilding.StopRoundMarkerVfx();
         activeWaveTargetBuilding = null;
     }
@@ -305,6 +319,126 @@ public class WaveSpawner : MonoBehaviour
 
         enemy.OnEnemyDied -= HandleEnemyDied;
         aliveEnemies.Remove(enemy);
+
+        EnemyChase enemyChase = enemy.GetComponentInParent<EnemyChase>();
+
+        if (enemyChase == null)
+        {
+            enemyChase = enemy.GetComponentInChildren<EnemyChase>();
+        }
+
+        if (enemyChase != null)
+        {
+            aliveEnemyChases.Remove(enemyChase);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        ClearActiveWaveTargetMarker();
+    }
+
+    private void HandleActiveWaveTargetDestroyed(DefendableBuilding destroyedBuilding)
+    {
+        if (!isWaveRunning || destroyedBuilding == null || destroyedBuilding != activeWaveTargetBuilding)
+            return;
+
+        int nextWaveIndex = GetNextPlayableWaveIndex(currentWaveIndex);
+
+        if (nextWaveIndex < 0)
+        {
+            isWaveRunning = false;
+            ClearActiveWaveTargetMarker();
+
+            if (buildingObjectiveUI != null)
+            {
+                buildingObjectiveUI.Hide();
+            }
+
+            AssignTargetBuildingToAliveEnemies(null);
+            aliveEnemyChases.Clear();
+
+            if (activeWaveCoroutine != null)
+            {
+                StopCoroutine(activeWaveCoroutine);
+                activeWaveCoroutine = null;
+            }
+
+            gameOverMenuController?.ShowGameOverFromExternal();
+            return;
+        }
+
+        currentWaveIndex = nextWaveIndex;
+        Wave nextWave = waves[currentWaveIndex];
+
+        if (activeWaveCoroutine != null)
+        {
+            StopCoroutine(activeWaveCoroutine);
+            activeWaveCoroutine = null;
+        }
+
+        isWaveRunning = false;
+        SetActiveWaveTargetBuilding(nextWave.targetBuilding);
+
+        if (buildingObjectiveUI != null)
+        {
+            buildingObjectiveUI.ShowBuilding(activeWaveTargetBuilding);
+        }
+
+        AssignTargetBuildingToAliveEnemies(activeWaveTargetBuilding);
+        StartNextWave();
+    }
+
+    private void SetActiveWaveTargetBuilding(DefendableBuilding building)
+    {
+        if (activeWaveTargetBuilding == building)
+            return;
+
+        if (activeWaveTargetBuilding != null)
+        {
+            activeWaveTargetBuilding.OnDestroyed -= HandleActiveWaveTargetDestroyed;
+            activeWaveTargetBuilding.StopRoundMarkerVfx();
+        }
+
+        activeWaveTargetBuilding = building;
+
+        if (activeWaveTargetBuilding == null)
+            return;
+
+        activeWaveTargetBuilding.OnDestroyed -= HandleActiveWaveTargetDestroyed;
+        activeWaveTargetBuilding.OnDestroyed += HandleActiveWaveTargetDestroyed;
+        activeWaveTargetBuilding.PlayRoundMarkerVfx();
+    }
+
+    private void AssignTargetBuildingToAliveEnemies(DefendableBuilding building)
+    {
+        aliveEnemyChases.RemoveAll(chase => chase == null);
+
+        for (int i = 0; i < aliveEnemyChases.Count; i++)
+        {
+            aliveEnemyChases[i].SetTargetBuilding(building);
+        }
+    }
+
+    private int GetNextPlayableWaveIndex(int startIndex)
+    {
+        if (waves == null || waves.Length == 0)
+            return -1;
+
+        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
+        {
+            Wave wave = waves[i];
+
+            if (wave == null || wave.enemyPrefab == null || wave.targetBuilding == null)
+                continue;
+
+            if (wave.targetBuilding.IsDestroyed)
+                continue;
+
+            return i;
+        }
+
+        return -1;
     }
 
     private IEnumerator PreloadWaveMusicCoroutine(int startIndex, float progressStart = -1f, float progressEnd = -1f)
@@ -556,6 +690,11 @@ public class WaveSpawner : MonoBehaviour
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
+
+        if ((defendableBuildings == null || defendableBuildings.Length == 0) && waveSetConfig != null)
+        {
+            defendableBuildings = BuildUniqueBuildingsFromConfig(waveSetConfig);
+        }
     }
 
     private void ApplyConfigIfAssigned()
@@ -569,6 +708,29 @@ public class WaveSpawner : MonoBehaviour
         preloadWaveMusicOnStart = waveSetConfig.preloadWaveMusicOnStart;
         warmupWaveAssetsInBackground = waveSetConfig.warmupWaveAssetsInBackground;
         waves = BuildWavesFromConfig(waveSetConfig);
+        defendableBuildings = BuildUniqueBuildingsFromConfig(waveSetConfig);
+    }
+
+    private DefendableBuilding[] BuildUniqueBuildingsFromConfig(WaveSetConfig config)
+    {
+        if (config == null || config.waves == null)
+            return Array.Empty<DefendableBuilding>();
+
+        HashSet<DefendableBuilding> uniqueBuildings = new HashSet<DefendableBuilding>();
+
+        for (int i = 0; i < config.waves.Length; i++)
+        {
+            DefendableBuilding building = config.waves[i] != null ? config.waves[i].targetBuilding : null;
+
+            if (building != null)
+            {
+                uniqueBuildings.Add(building);
+            }
+        }
+
+        DefendableBuilding[] result = new DefendableBuilding[uniqueBuildings.Count];
+        uniqueBuildings.CopyTo(result);
+        return result;
     }
 
     private Wave[] BuildWavesFromConfig(WaveSetConfig config)

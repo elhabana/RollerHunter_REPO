@@ -7,12 +7,13 @@ public class EnemyConfig : ScriptableObject
     public float maxHealth = 30f;
 
     [Header("Chase")]
-    public float updateRate = 0.2f;
+    public float updateRate = 0.05f;
     public float stopDistance = 1.5f;
     public float navMeshRecoveryRadius = 1.5f;
 
     [Header("Rotation")]
     public float rotationSpeed = 8f;
+    public float destinationRefreshDistance = 0.35f;
 
     [Header("Roaming")]
     public bool roamWhenIdle = true;

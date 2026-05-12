@@ -3,20 +3,30 @@ using UnityEngine.SceneManagement;
 
 public class GameOverMenuController : MonoBehaviour
 {
+    private const string DefaultGameplayCameraName = "MainCamera";
+    private const string DefaultDeadCameraName = "DeadCam";
+
     [Header("References")]
     [SerializeField] private PlayerHealth playerHealth;
+    [SerializeField] private PlayerDeathCameraSwitch playerDeathCameraSwitch;
 
     [Header("Scenes")]
     [SerializeField] private string gameplaySceneName = "Gameplay";
     [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     [Header("Behavior")]
-    [SerializeField] private bool pauseGameOnDeath = true;
+    [SerializeField] private bool pauseGameOnPlayerDeath = false;
+    [SerializeField] private bool pauseGameOnExternalGameOver = false;
 
     private bool hasShownGameOver;
 
     private void Awake()
     {
+        if (playerDeathCameraSwitch == null)
+        {
+            playerDeathCameraSwitch = FindFirstObjectByType<PlayerDeathCameraSwitch>(FindObjectsInactive.Include);
+        }
+
         Time.timeScale = 1f;
     }
 
@@ -24,7 +34,7 @@ public class GameOverMenuController : MonoBehaviour
     {
         if (playerHealth != null)
         {
-            playerHealth.OnDied += ShowGameOver;
+            playerHealth.OnDied += ShowGameOverFromPlayerDeath;
         }
     }
 
@@ -32,7 +42,7 @@ public class GameOverMenuController : MonoBehaviour
     {
         if (playerHealth != null)
         {
-            playerHealth.OnDied -= ShowGameOver;
+            playerHealth.OnDied -= ShowGameOverFromPlayerDeath;
         }
     }
 
@@ -53,14 +63,34 @@ public class GameOverMenuController : MonoBehaviour
         Debug.Log("Saliendo del juego...");
     }
 
-    private void ShowGameOver()
+    public void ShowGameOverFromExternal()
+    {
+        ShowGameOver(pauseGameOnExternalGameOver);
+    }
+
+    private void ShowGameOverFromPlayerDeath()
+    {
+        ShowGameOver(pauseGameOnPlayerDeath);
+    }
+
+    private void ShowGameOver(bool pauseGame)
     {
         if (hasShownGameOver)
             return;
 
         hasShownGameOver = true;
+        EnsureDeathCameraSwitchReference();
 
-        if (pauseGameOnDeath)
+        if (playerDeathCameraSwitch != null)
+        {
+            playerDeathCameraSwitch.TriggerDeadCamera();
+        }
+        else
+        {
+            ForceDeadCameraFallback();
+        }
+
+        if (pauseGame)
         {
             Time.timeScale = 0f;
         }
@@ -89,5 +119,50 @@ public class GameOverMenuController : MonoBehaviour
 
         Time.timeScale = 1f;
         SceneManager.LoadScene(sceneName);
+    }
+
+    private void EnsureDeathCameraSwitchReference()
+    {
+        if (playerDeathCameraSwitch != null)
+            return;
+
+        playerDeathCameraSwitch = FindFirstObjectByType<PlayerDeathCameraSwitch>(FindObjectsInactive.Include);
+    }
+
+    private void ForceDeadCameraFallback()
+    {
+        GameObject deadCameraObject = GameObject.Find(DefaultDeadCameraName);
+        Camera[] sceneCameras = FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int i = 0; i < sceneCameras.Length; i++)
+        {
+            Camera cameraComponent = sceneCameras[i];
+
+            if (cameraComponent == null)
+                continue;
+
+            GameObject cameraObject = cameraComponent.gameObject;
+            bool isDeadCamera = deadCameraObject != null &&
+                (cameraObject == deadCameraObject || cameraObject.transform.IsChildOf(deadCameraObject.transform));
+
+            AudioListener audioListener = cameraObject.GetComponentInChildren<AudioListener>(true);
+
+            if (audioListener != null)
+            {
+                audioListener.enabled = isDeadCamera;
+            }
+
+            cameraObject.SetActive(isDeadCamera);
+        }
+
+        if (deadCameraObject == null)
+        {
+            GameObject gameplayCameraObject = GameObject.Find(DefaultGameplayCameraName);
+
+            if (gameplayCameraObject != null)
+            {
+                gameplayCameraObject.SetActive(false);
+            }
+        }
     }
 }

@@ -11,12 +11,13 @@ public class EnemyChase : MonoBehaviour
     [SerializeField] private DefendableBuilding targetBuilding;
 
     [Header("Chase")]
-    [SerializeField] private float updateRate = 0.2f;
+    [SerializeField] private float updateRate = 0.05f;
     [SerializeField] private float stopDistance = 1.5f;
     [SerializeField] private float navMeshRecoveryRadius = 1.5f;
 
     [Header("Rotation")]
     [SerializeField] private float rotationSpeed = 8f;
+    [SerializeField] private float destinationRefreshDistance = 0.35f;
 
     [Header("Roaming")]
     [SerializeField] private bool roamWhenIdle = true;
@@ -33,6 +34,8 @@ public class EnemyChase : MonoBehaviour
     private float retreatUntilTime;
     private Vector3 roamOrigin;
     private Vector3 retreatDestination;
+    private Vector3 lastRequestedDestination;
+    private bool hasRequestedDestination;
 
     private void Reset()
     {
@@ -51,6 +54,7 @@ public class EnemyChase : MonoBehaviour
 
         if (agent != null)
         {
+            agent.updatePosition = true;
             agent.updateRotation = false;
         }
 
@@ -136,7 +140,11 @@ public class EnemyChase : MonoBehaviour
         Vector3 directionFromTarget = transform.position - target.position;
         directionFromTarget.y = 0f;
 
-        if (directionFromTarget.sqrMagnitude > 0.01f)
+        if (agent.desiredVelocity.sqrMagnitude > 0.01f)
+        {
+            RotateTowardsDirection(agent.desiredVelocity.normalized);
+        }
+        else if (directionFromTarget.sqrMagnitude > 0.01f)
         {
             RotateTowardsDirection(directionFromTarget.normalized);
         }
@@ -145,7 +153,7 @@ public class EnemyChase : MonoBehaviour
             return;
 
         nextUpdateTime = Time.time + updateRate;
-        agent.SetDestination(retreatDestination);
+        RequestDestination(retreatDestination, true);
     }
 
     private bool TryRecoverToNavMesh()
@@ -182,7 +190,7 @@ public class EnemyChase : MonoBehaviour
             if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, roamRadius, NavMesh.AllAreas))
                 continue;
 
-            agent.SetDestination(hit.position);
+            RequestDestination(hit.position, true);
             nextRoamTime = 0f;
             return;
         }
@@ -260,25 +268,54 @@ public class EnemyChase : MonoBehaviour
         }
 
         agent.stoppingDistance = stopDistance;
-        RotateTowardsTarget(target);
+        RotateTowardsMovementOrTarget(target);
 
         if (Time.time < nextUpdateTime)
             return;
 
         nextUpdateTime = Time.time + updateRate;
-        agent.SetDestination(target.position);
+        RequestDestination(target.position, false);
     }
 
     private void UpdateBuildingChase(Transform target)
     {
         agent.stoppingDistance = stopDistance;
-        RotateTowardsTarget(target);
+        RotateTowardsMovementOrTarget(target);
 
         if (Time.time < nextUpdateTime)
             return;
 
         nextUpdateTime = Time.time + updateRate;
-        agent.SetDestination(target.position);
+        RequestDestination(target.position, false);
+    }
+
+    private void RotateTowardsMovementOrTarget(Transform target)
+    {
+        Vector3 desiredVelocity = agent.desiredVelocity;
+        desiredVelocity.y = 0f;
+
+        if (desiredVelocity.sqrMagnitude > 0.01f)
+        {
+            RotateTowardsDirection(desiredVelocity.normalized);
+            return;
+        }
+
+        RotateTowardsTarget(target);
+    }
+
+    private void RequestDestination(Vector3 destination, bool force)
+    {
+        if (!force && hasRequestedDestination)
+        {
+            float sqrDistance = (destination - lastRequestedDestination).sqrMagnitude;
+
+            if (sqrDistance < destinationRefreshDistance * destinationRefreshDistance)
+                return;
+        }
+
+        agent.SetDestination(destination);
+        lastRequestedDestination = destination;
+        hasRequestedDestination = true;
     }
 
     private void RotateTowardsDirection(Vector3 direction)
@@ -303,6 +340,7 @@ public class EnemyChase : MonoBehaviour
         stopDistance = enemyConfig.stopDistance;
         navMeshRecoveryRadius = enemyConfig.navMeshRecoveryRadius;
         rotationSpeed = enemyConfig.rotationSpeed;
+        destinationRefreshDistance = enemyConfig.destinationRefreshDistance;
         roamWhenIdle = enemyConfig.roamWhenIdle;
         roamRadius = enemyConfig.roamRadius;
         roamArrivalDistance = enemyConfig.roamArrivalDistance;

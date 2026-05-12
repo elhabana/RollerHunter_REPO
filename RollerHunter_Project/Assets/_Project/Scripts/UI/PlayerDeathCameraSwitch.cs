@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class PlayerDeathCameraSwitch : MonoBehaviour
 {
+    private const string DefaultGameplayCameraName = "MainCamera";
+    private const string DefaultDeadCameraName = "DeadCam";
+
     [Header("References")]
     [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private GameObject gameplayCamera;
@@ -14,6 +17,8 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
     private void Awake()
     {
+        ResolveCameraReferences();
+
         if (musicPlayer == null)
         {
             musicPlayer = FindFirstObjectByType<MainMenuMusicPlayer>();
@@ -40,8 +45,15 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
         }
     }
 
+    public void TriggerDeadCamera()
+    {
+        SwitchToDeadCamera();
+    }
+
     private void SwitchToDeadCamera()
     {
+        ResolveCameraReferences();
+        DisableAllGameplayCamerasExcept(deadCamera);
         SetCameraState(gameplayCamera, false);
         SetCameraState(deadCamera, true);
         EnsureSingleAudioListener(deadCamera);
@@ -53,6 +65,60 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+    }
+
+    private void ResolveCameraReferences()
+    {
+        if (gameplayCamera == null)
+        {
+            Camera mainCamera = Camera.main;
+
+            if (mainCamera != null)
+            {
+                gameplayCamera = mainCamera.gameObject;
+            }
+            else
+            {
+                GameObject namedGameplayCamera = GameObject.Find(DefaultGameplayCameraName);
+
+                if (namedGameplayCamera != null)
+                {
+                    gameplayCamera = namedGameplayCamera;
+                }
+            }
+        }
+
+        if (deadCamera == null)
+        {
+            GameObject namedDeadCamera = GameObject.Find(DefaultDeadCameraName);
+
+            if (namedDeadCamera != null)
+            {
+                deadCamera = namedDeadCamera;
+            }
+        }
+    }
+
+    private void DisableAllGameplayCamerasExcept(GameObject allowedCameraObject)
+    {
+        Camera[] sceneCameras = FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int i = 0; i < sceneCameras.Length; i++)
+        {
+            Camera cameraComponent = sceneCameras[i];
+
+            if (cameraComponent == null)
+                continue;
+
+            GameObject cameraObject = cameraComponent.gameObject;
+            bool isAllowedCamera = allowedCameraObject != null &&
+                (cameraObject == allowedCameraObject || cameraObject.transform.IsChildOf(allowedCameraObject.transform));
+
+            if (isAllowedCamera)
+                continue;
+
+            SetCameraState(cameraObject, false);
+        }
     }
 
     private void SetCameraState(GameObject cameraObject, bool isActive)

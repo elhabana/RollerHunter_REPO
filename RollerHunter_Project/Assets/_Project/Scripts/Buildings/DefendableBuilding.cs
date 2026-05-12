@@ -18,6 +18,9 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
     [SerializeField] private float markerPulseSpeed = 2f;
     [SerializeField] private bool markerUsesUnscaledTime;
 
+    [Header("Destroyed VFX")]
+    [SerializeField] private GameObject destroyedStateVfxObject;
+
     public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? gameObject.name : displayName;
     public float MaxHealth => maxHealth;
     public float CurrentHealth { get; private set; }
@@ -31,6 +34,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
     private void Awake()
     {
         CurrentHealth = maxHealth;
+        SetDestroyedStateVfxActive(false);
     }
 
     public void TakeDamage(float amount)
@@ -45,6 +49,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
         {
             IsDestroyed = true;
             StopRoundMarkerVfx();
+            SetDestroyedStateVfxActive(true);
             OnDestroyed?.Invoke(this);
         }
     }
@@ -53,6 +58,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
     {
         CurrentHealth = maxHealth;
         IsDestroyed = false;
+        SetDestroyedStateVfxActive(false);
         OnHealthChanged?.Invoke(this);
     }
 
@@ -101,6 +107,44 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
         activeMarkerInstance = null;
     }
 
+    private void RestartDestroyedVfxParticles(GameObject vfxInstance)
+    {
+        if (vfxInstance == null)
+            return;
+
+        ParticleSystem[] particleSystems = vfxInstance.GetComponentsInChildren<ParticleSystem>(true);
+
+        for (int i = 0; i < particleSystems.Length; i++)
+        {
+            ParticleSystem particleSystem = particleSystems[i];
+            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            particleSystem.Clear(true);
+            particleSystem.Play(true);
+        }
+    }
+
+    private void SetDestroyedStateVfxActive(bool isActive)
+    {
+        if (destroyedStateVfxObject == null)
+            return;
+
+        if (isActive)
+        {
+            if (!destroyedStateVfxObject.activeSelf)
+            {
+                destroyedStateVfxObject.SetActive(true);
+            }
+
+            RestartDestroyedVfxParticles(destroyedStateVfxObject);
+            return;
+        }
+
+        if (destroyedStateVfxObject.activeSelf)
+        {
+            destroyedStateVfxObject.SetActive(false);
+        }
+    }
+
     private void OnValidate()
     {
         maxHealth = Mathf.Max(1f, maxHealth);
@@ -116,10 +160,12 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
     private void OnDisable()
     {
         StopRoundMarkerVfx();
+        SetDestroyedStateVfxActive(false);
     }
 
     private void OnDestroy()
     {
         StopRoundMarkerVfx();
+        SetDestroyedStateVfxActive(false);
     }
 }

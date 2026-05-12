@@ -126,7 +126,6 @@ public class WeaponShooter : MonoBehaviour
                 QueryTriggerInteraction.Ignore))
             {
                 Transform targetRoot = ResolveTargetRoot(aimedHit.collider);
-                TryApplyDamage(aimedHit.collider);
                 shotData = BuildShotFeedbackData(
                     aimedHit.point,
                     (aimedHit.point - ResolveShotOrigin()).normalized,
@@ -140,7 +139,6 @@ public class WeaponShooter : MonoBehaviour
             }
             else
             {
-                ApplyDamageToTargetRoot(currentAimTarget);
                 Vector3 shotDirection = (aimPoint - ResolveShotOrigin()).normalized;
                 shotData = BuildShotFeedbackData(
                     aimPoint,
@@ -170,7 +168,6 @@ public class WeaponShooter : MonoBehaviour
 
         if (Physics.Raycast(ray, out RaycastHit hit, shootDistance, hitLayers, QueryTriggerInteraction.Ignore))
         {
-            TryApplyDamage(hit.collider);
             shotData = BuildShotFeedbackData(
                 hit.point,
                 (hit.point - ResolveShotOrigin()).normalized,
@@ -424,6 +421,17 @@ public class WeaponShooter : MonoBehaviour
         ApplyRecoil(shotData.Direction);
     }
 
+    public bool ApplyDamageFromShot(ShotFeedbackData shotData)
+    {
+        if (!shotData.HasHit)
+            return false;
+
+        if (TryApplyDamage(shotData.HitCollider))
+            return true;
+
+        return ApplyDamageToTargetRoot(shotData.TargetRoot);
+    }
+
     private Vector3 ResolveShotOrigin()
     {
         return firePoint != null ? firePoint.position : transform.position;
@@ -463,14 +471,15 @@ public class WeaponShooter : MonoBehaviour
         return true;
     }
 
-    private void ApplyDamageToTargetRoot(Transform targetRoot)
+    private bool ApplyDamageToTargetRoot(Transform targetRoot)
     {
         IDamageable damageable = ResolveDamageable(targetRoot);
 
         if (damageable == null)
-            return;
+            return false;
 
         damageable.TakeDamage(damage);
+        return true;
     }
 
     private IDamageable ResolveDamageable(Component source)

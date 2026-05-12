@@ -86,6 +86,8 @@ public class PlayerShootFeedback : MonoBehaviour
         if (!shotData.HasHit)
             return;
 
+        weaponShooter?.ApplyDamageFromShot(shotData);
+
         Quaternion impactRotation = shotData.SurfaceNormal.sqrMagnitude > 0.001f
             ? Quaternion.LookRotation(shotData.SurfaceNormal)
             : Quaternion.LookRotation(-shotData.Direction);
