@@ -9,6 +9,7 @@ public class WaveSetConfig : ScriptableObject
     {
         public string waveName;
         public GameObject enemyPrefab;
+        public DefendableBuilding targetBuilding;
         public int enemyCount = 5;
         public float timeBetweenSpawns = 0.5f;
         public AudioClip musicClip;

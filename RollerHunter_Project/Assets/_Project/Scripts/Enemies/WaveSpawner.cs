@@ -22,6 +22,7 @@ public class WaveSpawner : MonoBehaviour
     {
         public string waveName;
         public GameObject enemyPrefab;
+        public DefendableBuilding targetBuilding;
         public int enemyCount = 5;
         public float timeBetweenSpawns = 0.5f;
         public AudioClip musicClip;
@@ -41,6 +42,7 @@ public class WaveSpawner : MonoBehaviour
     [Header("UI")]
     [SerializeField] private UIWave uiWave;
     [SerializeField] private UILoading loadingPanel;
+    [SerializeField] private UIBuildingObjective buildingObjectiveUI;
 
     [Header("Presentation")]
     [SerializeField] private EnemySpawnFeedback spawnFeedback;
@@ -60,6 +62,11 @@ public class WaveSpawner : MonoBehaviour
     private void Awake()
     {
         ApplyConfigIfAssigned();
+
+        if (buildingObjectiveUI == null)
+        {
+            buildingObjectiveUI = FindFirstObjectByType<UIBuildingObjective>(FindObjectsInactive.Include);
+        }
     }
 
     private IEnumerator Start()
@@ -139,6 +146,11 @@ public class WaveSpawner : MonoBehaviour
                 uiWave.HideWaveUI();
             }
 
+            if (buildingObjectiveUI != null)
+            {
+                buildingObjectiveUI.Hide();
+            }
+
             return;
         }
 
@@ -163,6 +175,12 @@ public class WaveSpawner : MonoBehaviour
         if (wave.enemyPrefab == null)
         {
             Debug.LogWarning("La wave '" + wave.waveName + "' no tiene enemyPrefab");
+            yield break;
+        }
+
+        if (wave.targetBuilding == null)
+        {
+            Debug.LogWarning("La wave '" + wave.waveName + "' no tiene edificio objetivo");
             yield break;
         }
 
@@ -191,6 +209,16 @@ public class WaveSpawner : MonoBehaviour
             uiWave.HideWaveUI();
         }
 
+        if (buildingObjectiveUI != null)
+        {
+            Debug.Log($"[WaveSpawner] Ronda {waveNumber} objetivo: '{wave.targetBuilding.DisplayName}'. Preparando UI.", this);
+            buildingObjectiveUI.ShowBuilding(wave.targetBuilding);
+        }
+        else
+        {
+            Debug.LogWarning($"[WaveSpawner] Ronda {waveNumber} sin referencia a UIBuildingObjective.", this);
+        }
+
         for (int enemyIndex = 0; enemyIndex < wave.enemyCount; enemyIndex++)
         {
             SpawnPoint spawnPoint = spawnPoints[enemyIndex % spawnPoints.Length];
@@ -212,6 +240,13 @@ public class WaveSpawner : MonoBehaviour
                 spawnPosition,
                 spawnRotation
             );
+
+            EnemyChase enemyChase = enemyObject.GetComponentInChildren<EnemyChase>();
+
+            if (enemyChase != null)
+            {
+                enemyChase.SetTargetBuilding(wave.targetBuilding);
+            }
 
             OnEnemySpawned?.Invoke(new EnemySpawnData
             {
@@ -541,6 +576,7 @@ public class WaveSpawner : MonoBehaviour
             {
                 waveName = definition.waveName,
                 enemyPrefab = definition.enemyPrefab,
+                targetBuilding = definition.targetBuilding,
                 enemyCount = definition.enemyCount,
                 timeBetweenSpawns = definition.timeBetweenSpawns,
                 musicClip = definition.musicClip

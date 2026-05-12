@@ -17,6 +17,7 @@ public class UILoading : MonoBehaviour
     [SerializeField] private string message = "Cargando...";
     [SerializeField] private bool showOnAwake = true;
     [SerializeField] private float minimumVisibleDuration = 1f;
+    [SerializeField] private bool hideSiblingUiDuringLoading = false;
 
     public bool IsVisible => panelRoot != null && panelRoot.activeSelf;
     public float MinimumVisibleDuration => Mathf.Max(0f, minimumVisibleDuration);
@@ -90,7 +91,14 @@ public class UILoading : MonoBehaviour
             panelRoot.SetActive(true);
         }
 
-        HideSiblingUiDuringLoading();
+        if (hideSiblingUiDuringLoading)
+        {
+            HideSiblingUiDuringLoading();
+        }
+        else
+        {
+            hiddenSiblingStates.Clear();
+        }
         PromoteLoadingCanvas();
     }
 
@@ -101,7 +109,10 @@ public class UILoading : MonoBehaviour
             panelRoot.SetActive(false);
         }
 
-        RestoreSiblingUiAfterLoading();
+        if (hideSiblingUiDuringLoading)
+        {
+            RestoreSiblingUiAfterLoading();
+        }
         RestoreCanvasSorting();
     }
 

@@ -8,6 +8,7 @@ public class EnemyChase : MonoBehaviour
     [SerializeField] private NavMeshAgent agent;
     [SerializeField] private Rigidbody rb;
     [SerializeField] private EnemyConfig enemyConfig;
+    [SerializeField] private DefendableBuilding targetBuilding;
 
     [Header("Chase")]
     [SerializeField] private float updateRate = 0.2f;
@@ -74,34 +75,27 @@ public class EnemyChase : MonoBehaviour
 
     private void Update()
     {
-        if (detectionRange == null || agent == null)
+        if (agent == null)
             return;
 
         if (!agent.isOnNavMesh && !TryRecoverToNavMesh())
             return;
 
-        PlayerHealth target = detectionRange.CurrentTarget;
+        PlayerHealth target = detectionRange != null ? detectionRange.CurrentTarget : null;
 
-        if (target == null || target.IsDead)
+        if (target != null && !target.IsDead)
+        {
+            UpdatePlayerChase(target.transform);
+            return;
+        }
+
+        if (targetBuilding == null || targetBuilding.IsDestroyed)
         {
             UpdateRoaming();
             return;
         }
 
-        if (Time.time < retreatUntilTime)
-        {
-            UpdateRetreat(target.transform);
-            return;
-        }
-
-        agent.stoppingDistance = stopDistance;
-        RotateTowardsTarget(target.transform);
-
-        if (Time.time < nextUpdateTime)
-            return;
-
-        nextUpdateTime = Time.time + updateRate;
-        agent.SetDestination(target.transform.position);
+        UpdateBuildingChase(targetBuilding.transform);
     }
 
     private void UpdateRoaming()
@@ -245,6 +239,46 @@ public class EnemyChase : MonoBehaviour
         agent.ResetPath();
         agent.stoppingDistance = 0f;
         agent.SetDestination(retreatDestination);
+    }
+
+    public void SetTargetBuilding(DefendableBuilding building)
+    {
+        targetBuilding = building;
+    }
+
+    public DefendableBuilding GetTargetBuilding()
+    {
+        return targetBuilding;
+    }
+
+    private void UpdatePlayerChase(Transform target)
+    {
+        if (Time.time < retreatUntilTime)
+        {
+            UpdateRetreat(target);
+            return;
+        }
+
+        agent.stoppingDistance = stopDistance;
+        RotateTowardsTarget(target);
+
+        if (Time.time < nextUpdateTime)
+            return;
+
+        nextUpdateTime = Time.time + updateRate;
+        agent.SetDestination(target.position);
+    }
+
+    private void UpdateBuildingChase(Transform target)
+    {
+        agent.stoppingDistance = stopDistance;
+        RotateTowardsTarget(target);
+
+        if (Time.time < nextUpdateTime)
+            return;
+
+        nextUpdateTime = Time.time + updateRate;
+        agent.SetDestination(target.position);
     }
 
     private void RotateTowardsDirection(Vector3 direction)

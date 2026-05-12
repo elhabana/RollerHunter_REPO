@@ -7,7 +7,8 @@ public class EnemyMeleeAttack : MonoBehaviour
     [SerializeField] private float attackRate = 1f;
     [SerializeField] private EnemyChase enemyChase;
 
-    private PlayerHealth currentTarget;
+    private PlayerHealth currentPlayerTarget;
+    private DefendableBuilding currentBuildingTarget;
     private float nextAttackTime;
 
     private void Awake()
@@ -20,40 +21,86 @@ public class EnemyMeleeAttack : MonoBehaviour
 
     private void Update()
     {
-        if (currentTarget == null)
-            return;
+        IDamageable target = ResolveCurrentTarget();
 
-        if (currentTarget.IsDead)
-        {
-            currentTarget = null;
+        if (target == null)
             return;
-        }
 
         if (Time.time < nextAttackTime)
             return;
 
         nextAttackTime = Time.time + attackRate;
-        currentTarget.TakeDamage(damage, transform);
+        target.TakeDamage(damage);
 
-        if (enemyChase != null)
+        if (enemyChase != null && currentPlayerTarget != null)
         {
-            enemyChase.ApplyHitRecoil(currentTarget.transform.position);
+            enemyChase.ApplyHitRecoil(currentPlayerTarget.transform.position);
         }
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.TryGetComponent<PlayerHealth>(out var playerHealth))
+        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+
+        if (playerHealth != null)
         {
-            currentTarget = playerHealth;
+            currentPlayerTarget = playerHealth;
+            return;
+        }
+
+        DefendableBuilding assignedBuilding = enemyChase != null ? enemyChase.GetTargetBuilding() : null;
+        DefendableBuilding building = other.GetComponentInParent<DefendableBuilding>();
+
+        if (assignedBuilding != null && building == assignedBuilding)
+        {
+            currentBuildingTarget = building;
         }
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.TryGetComponent<PlayerHealth>(out var playerHealth) && playerHealth == currentTarget)
+        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+
+        if (playerHealth != null && playerHealth == currentPlayerTarget)
         {
-            currentTarget = null;
+            currentPlayerTarget = null;
+            return;
         }
+
+        DefendableBuilding building = other.GetComponentInParent<DefendableBuilding>();
+
+        if (building != null && building == currentBuildingTarget)
+        {
+            currentBuildingTarget = null;
+        }
+    }
+
+    private IDamageable ResolveCurrentTarget()
+    {
+        if (currentPlayerTarget != null)
+        {
+            if (currentPlayerTarget.IsDead)
+            {
+                currentPlayerTarget = null;
+            }
+            else
+            {
+                return currentPlayerTarget;
+            }
+        }
+
+        if (currentBuildingTarget != null)
+        {
+            if (currentBuildingTarget.IsDestroyed)
+            {
+                currentBuildingTarget = null;
+            }
+            else
+            {
+                return currentBuildingTarget;
+            }
+        }
+
+        return null;
     }
 }

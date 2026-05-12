@@ -8,24 +8,39 @@ public class UIWave : MonoBehaviour
     [SerializeField] private TMP_Text waveText;
     [SerializeField] private TMP_Text timerText;
 
+    private CanvasGroup canvasGroup;
     private int lastDisplayedSeconds = int.MinValue;
 
-    private void Start()
+    private void Awake()
     {
+        if (root == null)
+        {
+            root = gameObject;
+        }
+
         if (root != null)
         {
-            root.SetActive(false);
+            canvasGroup = root.GetComponent<CanvasGroup>();
+
+            if (canvasGroup == null)
+            {
+                canvasGroup = root.AddComponent<CanvasGroup>();
+            }
+
+            if (!root.activeSelf)
+            {
+                root.SetActive(true);
+            }
         }
+
+        SetVisible(false);
     }
 
     public void ShowWave(int waveNumber)
     {
         lastDisplayedSeconds = int.MinValue;
 
-        if (root != null)
-        {
-            root.SetActive(true);
-        }
+        SetVisible(true);
 
         if (waveText != null)
         {
@@ -51,10 +66,27 @@ public class UIWave : MonoBehaviour
     public void HideWaveUI()
     {
         lastDisplayedSeconds = int.MinValue;
+        SetVisible(false);
+    }
 
-        if (root != null)
+    private void SetVisible(bool visible)
+    {
+        if (root == null)
+            return;
+
+        if (!root.activeSelf)
         {
-            root.SetActive(false);
+            root.SetActive(true);
         }
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = visible ? 1f : 0f;
+            canvasGroup.interactable = visible;
+            canvasGroup.blocksRaycasts = visible;
+            return;
+        }
+
+        root.SetActive(visible);
     }
 }
