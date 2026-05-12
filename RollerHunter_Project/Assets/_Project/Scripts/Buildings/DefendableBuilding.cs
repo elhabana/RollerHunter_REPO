@@ -20,6 +20,8 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
 
     [Header("Destroyed VFX")]
     [SerializeField] private GameObject destroyedStateVfxObject;
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip destroySound;
 
     public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? gameObject.name : displayName;
     public float MaxHealth => maxHealth;
@@ -130,9 +132,12 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
 
         if (isActive)
         {
+            
+            
             if (!destroyedStateVfxObject.activeSelf)
             {
                 destroyedStateVfxObject.SetActive(true);
+                audioSource.PlayOneShot(destroySound);
             }
 
             RestartDestroyedVfxParticles(destroyedStateVfxObject);
