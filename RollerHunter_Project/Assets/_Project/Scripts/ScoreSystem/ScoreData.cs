@@ -7,8 +7,6 @@ public class ScoreEntry
     public int score;
     public int wave;
     public int kills;
-    public int time;
-    public int zoneHealth;
 }
 
 [System.Serializable]

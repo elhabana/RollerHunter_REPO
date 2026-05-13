@@ -1,0 +1,15 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb827880d81e4e1d95ab7d543422f142, type: 3}
+  m_Name: LeaderboardPrefabLibrary
+  m_EditorClassIdentifier: 
+  entryPrefab: {fileID: 9184027489273955101, guid: fcc0e4cb302a8614aba822de805f2b27, type: 3}

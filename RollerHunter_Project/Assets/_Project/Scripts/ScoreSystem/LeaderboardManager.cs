@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEngine;
 using TMPro;
 
@@ -12,7 +11,7 @@ public class LeaderboardManager : MonoBehaviour
 
     void Start()
     {
-        LoadScores();
+        scoreData = LeaderboardStorage.Load();
         ShowFinalScore();
         ShowLeaderboard();
     }
@@ -22,48 +21,39 @@ public class LeaderboardManager : MonoBehaviour
         int finalScore = PlayerPrefs.GetInt("FinalScore", 0);
         int finalWave = PlayerPrefs.GetInt("FinalWaves", 0);
         int finalKills = PlayerPrefs.GetInt("FinalKills", 0);
-        int finalTime = PlayerPrefs.GetInt("FinalTime", 0);
-        int finalZoneHealth = PlayerPrefs.GetInt("FinalZoneHealth", 0);
+
+        if (finalScoreText == null)
+            return;
 
         finalScoreText.text =
             "Score: " + finalScore +
             "\nWave: " + finalWave +
-            "\nKills: " + finalKills +
-            "\nTime: " + finalTime + "s" +
-            "\nZone Health: " + finalZoneHealth;
+            "\nKills: " + finalKills;
     }
 
     public void SaveCurrentScore()
     {
-        string playerName = nameInput.text;
-
-        if (playerName == "")
-        {
-            playerName = "Player";
-        }
+        string playerName = nameInput != null ? nameInput.text : PlayerProfileStore.LoadPlayerName();
 
         ScoreEntry newScore = new ScoreEntry();
 
-        newScore.playerName = playerName;
+        newScore.playerName = PlayerProfileStore.SanitizePlayerName(playerName);
         newScore.score = PlayerPrefs.GetInt("FinalScore", 0);
         newScore.wave = PlayerPrefs.GetInt("FinalWaves", 0);
         newScore.kills = PlayerPrefs.GetInt("FinalKills", 0);
-        newScore.time = PlayerPrefs.GetInt("FinalTime", 0);
-        newScore.zoneHealth = PlayerPrefs.GetInt("FinalZoneHealth", 0);
 
         scoreData.scores.Add(newScore);
 
-        scoreData.scores = scoreData.scores
-            .OrderByDescending(x => x.score)
-            .Take(10)
-            .ToList();
-
-        SaveScores();
+        LeaderboardStorage.Save(scoreData);
+        scoreData = LeaderboardStorage.Load();
         ShowLeaderboard();
     }
 
     void ShowLeaderboard()
     {
+        if (leaderboardText == null)
+            return;
+
         leaderboardText.text = "RANKING\n\n";
 
         for (int i = 0; i < scoreData.scores.Count; i++)
@@ -76,30 +66,7 @@ public class LeaderboardManager : MonoBehaviour
                 " - " + entry.score + " pts" +
                 " | Wave " + entry.wave +
                 " | Kills " + entry.kills +
-                " | " + entry.time + "s" +
-                " | Zone HP " + entry.zoneHealth +
                 "\n";
-        }
-    }
-
-    void SaveScores()
-    {
-        string json = JsonUtility.ToJson(scoreData);
-        PlayerPrefs.SetString("Leaderboard", json);
-        PlayerPrefs.Save();
-    }
-
-    void LoadScores()
-    {
-        string json = PlayerPrefs.GetString("Leaderboard", "");
-
-        if (json == "")
-        {
-            scoreData = new ScoreData();
-        }
-        else
-        {
-            scoreData = JsonUtility.FromJson<ScoreData>(json);
         }
     }
 }

@@ -14,6 +14,8 @@ public class GameOverMenuController : MonoBehaviour
     [SerializeField] private PlayerDash playerDash;
     [SerializeField] private WeaponShooter weaponShooter;
     [SerializeField] private CameraController cameraController;
+    [SerializeField] private ScoreManager scoreManager;
+    [SerializeField] private LeaderboardScrollViewUI leaderboardScrollViewUI;
 
     [Header("Scenes")]
     [SerializeField] private string gameplaySceneName = "Gameplay";
@@ -85,6 +87,8 @@ public class GameOverMenuController : MonoBehaviour
 
         hasShownGameOver = true;
         ResolvePlayerReferences();
+        SaveFinalScore();
+        HideGameplayScoreText();
         DisablePlayerGameplay();
         EnsureDeathCameraSwitchReference();
 
@@ -105,6 +109,7 @@ public class GameOverMenuController : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        RefreshLeaderboardUI();
         DestroyPlayerAfterCameraSwitch();
     }
 
@@ -208,6 +213,15 @@ public class GameOverMenuController : MonoBehaviour
             cameraController = playerHealth.GetComponent<CameraController>() ??
                 playerHealth.GetComponentInParent<CameraController>() ??
                 playerHealth.GetComponentInChildren<CameraController>(true);
+        }
+
+        if (scoreManager == null)
+        {
+            scoreManager = ScoreManager.instance ??
+                playerHealth.GetComponent<ScoreManager>() ??
+                playerHealth.GetComponentInParent<ScoreManager>() ??
+                playerHealth.GetComponentInChildren<ScoreManager>(true) ??
+                FindFirstObjectByType<ScoreManager>(FindObjectsInactive.Include);
         }
     }
 
@@ -333,5 +347,59 @@ public class GameOverMenuController : MonoBehaviour
             return;
 
         playerHealth.DestroyPlayerObject();
+    }
+
+    private void SaveFinalScore()
+    {
+        if (scoreManager == null)
+        {
+            scoreManager = ScoreManager.instance ?? FindFirstObjectByType<ScoreManager>(FindObjectsInactive.Include);
+        }
+
+        if (scoreManager != null)
+        {
+            scoreManager.SaveFinalScore();
+        }
+    }
+
+    private void HideGameplayScoreText()
+    {
+        if (scoreManager == null)
+        {
+            scoreManager = ScoreManager.instance ?? FindFirstObjectByType<ScoreManager>(FindObjectsInactive.Include);
+        }
+
+        if (scoreManager != null)
+        {
+            scoreManager.HideScoreText();
+        }
+    }
+
+    private void RefreshLeaderboardUI()
+    {
+        if (leaderboardScrollViewUI == null)
+        {
+            leaderboardScrollViewUI = FindFirstObjectByType<LeaderboardScrollViewUI>(FindObjectsInactive.Include);
+        }
+
+        if (leaderboardScrollViewUI == null)
+        {
+            GameObject panelScore = GameObject.Find("Panel_Score");
+
+            if (panelScore != null)
+            {
+                leaderboardScrollViewUI = panelScore.GetComponent<LeaderboardScrollViewUI>();
+
+                if (leaderboardScrollViewUI == null)
+                {
+                    leaderboardScrollViewUI = panelScore.AddComponent<LeaderboardScrollViewUI>();
+                }
+            }
+        }
+
+        if (leaderboardScrollViewUI != null)
+        {
+            leaderboardScrollViewUI.Refresh();
+        }
     }
 }

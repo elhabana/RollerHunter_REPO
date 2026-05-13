@@ -12,6 +12,7 @@ public class UILoading : MonoBehaviour
     [SerializeField] private GameObject panelRoot;
     [SerializeField] private TMP_Text loadingText;
     [SerializeField] private Slider progressSlider;
+    [SerializeField] private CanvasGroup raycastBlocker;
 
     [Header("Content")]
     [SerializeField] private string message = "Cargando...";
@@ -91,6 +92,8 @@ public class UILoading : MonoBehaviour
             panelRoot.SetActive(true);
         }
 
+        SetMouseBlocking(true);
+
         if (hideSiblingUiDuringLoading)
         {
             HideSiblingUiDuringLoading();
@@ -108,6 +111,8 @@ public class UILoading : MonoBehaviour
         {
             panelRoot.SetActive(false);
         }
+
+        SetMouseBlocking(false);
 
         if (hideSiblingUiDuringLoading)
         {
@@ -211,7 +216,31 @@ public class UILoading : MonoBehaviour
             progressSlider = panelRoot.GetComponentInChildren<Slider>(true);
         }
 
+        if (raycastBlocker == null && panelRoot != null)
+        {
+            raycastBlocker = panelRoot.GetComponent<CanvasGroup>();
+
+            if (raycastBlocker == null)
+            {
+                raycastBlocker = panelRoot.AddComponent<CanvasGroup>();
+            }
+        }
+
         WarnIfReferencesAreMissing();
+    }
+
+    private void SetMouseBlocking(bool isBlocking)
+    {
+        if (raycastBlocker == null)
+        {
+            TryAutoBind();
+        }
+
+        if (raycastBlocker == null)
+            return;
+
+        raycastBlocker.interactable = isBlocking;
+        raycastBlocker.blocksRaycasts = isBlocking;
     }
 
     private void WarnIfReferencesAreMissing()

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
 
 public class MainMenuController : MonoBehaviour
 {
@@ -10,6 +11,12 @@ public class MainMenuController : MonoBehaviour
     [Header("Loading")]
     [SerializeField] private string loadingMessage = "Cargando...";
     [SerializeField] [Range(0.1f, 0.9f)] private float sceneLoadProgressShare = 0.65f;
+
+    [Header("Player")]
+    [SerializeField] private TMP_InputField playerNameInput;
+    [SerializeField] private MainMenuPlayerNameInput playerNameInputController;
+    [SerializeField] private GameObject playerNameLabelObject;
+    [SerializeField] private GameObject playerNameInputObject;
 
     private bool isLoadingGameplay;
 
@@ -23,12 +30,16 @@ public class MainMenuController : MonoBehaviour
         {
             loadingPanel = UILoading.ResolveActiveInstance();
         }
+
+        ResolvePlayerNameInput();
     }
 
     public void PlayGame()
     {
         if (isLoadingGameplay)
             return;
+
+        SavePlayerName();
 
         if (string.IsNullOrWhiteSpace(gameplaySceneName))
         {
@@ -52,6 +63,7 @@ public class MainMenuController : MonoBehaviour
         Time.timeScale = 1f;
 
         loadingPanel = ResolveLoadingPanel();
+        HidePlayerNameUI();
 
         if (loadingPanel == null)
         {
@@ -108,5 +120,74 @@ public class MainMenuController : MonoBehaviour
 
         loadingPanel = UILoading.ResolveActiveInstance();
         return loadingPanel;
+    }
+
+    private void ResolvePlayerNameInput()
+    {
+        if (playerNameLabelObject == null)
+        {
+            GameObject nameScoreObject = GameObject.Find("NameScore");
+
+            if (nameScoreObject != null)
+            {
+                playerNameLabelObject = nameScoreObject;
+            }
+        }
+
+        if (playerNameInputController == null)
+        {
+            playerNameInputController = GetComponent<MainMenuPlayerNameInput>() ??
+                GetComponentInChildren<MainMenuPlayerNameInput>(true) ??
+                FindFirstObjectByType<MainMenuPlayerNameInput>(FindObjectsInactive.Include);
+        }
+
+        if (playerNameInput == null)
+        {
+            playerNameInput = GetComponentInChildren<TMP_InputField>(true) ??
+                FindFirstObjectByType<TMP_InputField>(FindObjectsInactive.Include);
+        }
+
+        if (playerNameInputController == null && playerNameInput != null)
+        {
+            playerNameInputController = playerNameInput.GetComponent<MainMenuPlayerNameInput>();
+
+            if (playerNameInputController == null)
+            {
+                playerNameInputController = playerNameInput.gameObject.AddComponent<MainMenuPlayerNameInput>();
+            }
+        }
+
+        if (playerNameInputObject == null && playerNameInput != null)
+        {
+            playerNameInputObject = playerNameInput.gameObject;
+        }
+    }
+
+    private void SavePlayerName()
+    {
+        ResolvePlayerNameInput();
+
+        if (playerNameInputController != null)
+        {
+            playerNameInputController.SaveCurrentName();
+            return;
+        }
+
+        PlayerProfileStore.SavePlayerName(playerNameInput != null ? playerNameInput.text : string.Empty);
+    }
+
+    private void HidePlayerNameUI()
+    {
+        ResolvePlayerNameInput();
+
+        if (playerNameLabelObject != null)
+        {
+            playerNameLabelObject.SetActive(false);
+        }
+
+        if (playerNameInputObject != null)
+        {
+            playerNameInputObject.SetActive(false);
+        }
     }
 }

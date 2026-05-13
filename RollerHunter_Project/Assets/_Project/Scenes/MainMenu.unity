@@ -2210,6 +2210,8 @@ MonoBehaviour:
   loadingPanel: {fileID: 927413662}
   loadingMessage: Cargando...
   sceneLoadProgressShare: 0.65
+  playerNameInput: {fileID: 0}
+  playerNameInputController: {fileID: 0}
 --- !u!82 &927413659
 AudioSource:
   m_ObjectHideFlags: 0
@@ -2693,6 +2695,7 @@ GameObject:
   - component: {fileID: 1035657481}
   - component: {fileID: 1035657480}
   - component: {fileID: 1035657479}
+  - component: {fileID: 1035657482}
   m_Layer: 0
   m_Name: InputField (TMP)
   m_TagString: Untagged
@@ -2778,7 +2781,7 @@ MonoBehaviour:
   m_CharacterValidation: 0
   m_RegexValue: 
   m_GlobalPointSize: 14
-  m_CharacterLimit: 0
+  m_CharacterLimit: 10
   m_OnEndEdit:
     m_PersistentCalls:
       m_Calls: []
@@ -2859,6 +2862,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1035657477}
   m_CullTransparentMesh: 1
+--- !u!114 &1035657482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1035657477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 81b87d16d98b48d0bb1a0ef49d85da6a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MainMenuPlayerNameInput
+  nameInput: {fileID: 1035657479}
 --- !u!1 &1073498072
 GameObject:
   m_ObjectHideFlags: 0

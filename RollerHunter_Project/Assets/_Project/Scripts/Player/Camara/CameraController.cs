@@ -48,6 +48,8 @@ public class CameraController : MonoBehaviour
     private Camera controlledCamera;
     private readonly Collider[] nearClipOverlapBuffer = new Collider[16];
     private bool isCameraOverlappingGeometry;
+    private bool captureMouseWhenLoadingFinishes;
+    private UILoading currentLoadingPanel;
 
     private void Start()
     {
@@ -69,7 +71,16 @@ public class CameraController : MonoBehaviour
         {
             CaptureMouseOnNextSceneLoad = false;
             HideMouseOnNextSceneLoad = false;
-            CaptureMouse();
+
+            if (IsLoadingScreenVisible())
+            {
+                captureMouseWhenLoadingFinishes = true;
+                HideMouse();
+            }
+            else
+            {
+                CaptureMouse();
+            }
         }
         else if (HideMouseOnNextSceneLoad)
         {
@@ -91,6 +102,18 @@ public class CameraController : MonoBehaviour
     {
         if (cameraTransform == null)
             return;
+
+        if (IsLoadingScreenVisible())
+        {
+            HideMouse();
+            return;
+        }
+
+        if (captureMouseWhenLoadingFinishes)
+        {
+            captureMouseWhenLoadingFinishes = false;
+            CaptureMouse();
+        }
 
         UpdateMouseCapture();
         FollowTarget();
@@ -170,6 +193,16 @@ public class CameraController : MonoBehaviour
         isMouseCaptured = false;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = false;
+    }
+
+    private bool IsLoadingScreenVisible()
+    {
+        if (currentLoadingPanel == null)
+        {
+            currentLoadingPanel = UILoading.ResolveActiveInstance();
+        }
+
+        return currentLoadingPanel != null && currentLoadingPanel.IsVisible;
     }
 
     private void RotateTowardsAutoAimPoint()

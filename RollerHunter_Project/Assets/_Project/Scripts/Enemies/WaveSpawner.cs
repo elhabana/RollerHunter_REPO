@@ -66,6 +66,7 @@ public class WaveSpawner : MonoBehaviour
     [SerializeField] private bool warmupWaveAssetsInBackground = true;
 
     public event Action<EnemySpawnData> OnEnemySpawned;
+    public event Action<int> OnWaveCompleted;
 
     private Coroutine activeWaveCoroutine;
     private WaveEnemyRoster enemyRoster;
@@ -76,6 +77,7 @@ public class WaveSpawner : MonoBehaviour
     private WaveStartupCoordinator startupCoordinator;
     private PlayerHealth playerHealth;
     private bool playerWasKilled;
+    private int activeWaveNumber;
 
     private void Awake()
     {
@@ -166,6 +168,8 @@ public class WaveSpawner : MonoBehaviour
     {
         if (executionCoordinator == null)
             yield break;
+
+        activeWaveNumber = waveNumber;
 
         yield return executionCoordinator.RunWave(
             wave,
@@ -488,6 +492,7 @@ public class WaveSpawner : MonoBehaviour
 
     private void HandleWaveCompleted()
     {
+        OnWaveCompleted?.Invoke(activeWaveNumber);
         activeWaveCoroutine = null;
         StartNextWave();
     }

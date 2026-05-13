@@ -6,26 +6,34 @@ public class ScoreManager : MonoBehaviour
     public static ScoreManager instance;
 
     public TextMeshProUGUI scoreText;
+    [SerializeField] private bool showScoreDuringGameplay;
 
     public int enemiesKilled;
     public int wavesCompleted;
-    public int remainingZoneHealth;
 
     private float survivalTime;
     private int currentScore;
+    private bool finalScoreSaved;
 
     void Awake()
     {
         instance = this;
+        EnsureGameplayBinder();
+        UpdateScoreTextVisibility();
     }
 
     void Update()
     {
-        survivalTime += Time.deltaTime;
+        if (!finalScoreSaved)
+        {
+            survivalTime += Time.deltaTime;
+        }
+
         CalculateScore();
 
         if (scoreText != null)
         {
+            UpdateScoreTextVisibility();
             scoreText.text = "Score: " + currentScore;
         }
     }
@@ -33,10 +41,9 @@ public class ScoreManager : MonoBehaviour
     void CalculateScore()
     {
         currentScore =
-            Mathf.RoundToInt(survivalTime * 10) +
-            enemiesKilled * 100 +
-            wavesCompleted * 1000 +
-            remainingZoneHealth * 50;
+            Mathf.RoundToInt(survivalTime) +
+            enemiesKilled * 10 +
+            wavesCompleted * 100;
     }
 
     public void AddKill()
@@ -46,12 +53,17 @@ public class ScoreManager : MonoBehaviour
 
     public void AddWave()
     {
+        AddWaveCompleted();
+    }
+
+    public void AddWaveCompleted()
+    {
         wavesCompleted++;
     }
 
     public void SetRemainingZoneHealth(int health)
     {
-        remainingZoneHealth = health;
+        // Kept for old inspector/button references. Buildings no longer affect score.
     }
 
     public int GetFinalScore()
@@ -65,14 +77,55 @@ public class ScoreManager : MonoBehaviour
         return Mathf.RoundToInt(survivalTime);
     }
 
+    public ScoreEntry BuildFinalEntry(string playerName)
+    {
+        return new ScoreEntry
+        {
+            playerName = PlayerProfileStore.SanitizePlayerName(playerName),
+            score = GetFinalScore(),
+            wave = wavesCompleted,
+            kills = enemiesKilled
+        };
+    }
+
     public void SaveFinalScore()
     {
-        PlayerPrefs.SetInt("FinalScore", GetFinalScore());
-        PlayerPrefs.SetInt("FinalTime", GetSurvivalTime());
-        PlayerPrefs.SetInt("FinalKills", enemiesKilled);
-        PlayerPrefs.SetInt("FinalWaves", wavesCompleted);
-        PlayerPrefs.SetInt("FinalZoneHealth", remainingZoneHealth);
+        if (finalScoreSaved)
+            return;
+
+        ScoreEntry entry = BuildFinalEntry(PlayerProfileStore.LoadPlayerName());
+        LeaderboardStorage.AddScore(entry);
+
+        PlayerPrefs.SetInt("FinalScore", entry.score);
+        PlayerPrefs.SetInt("FinalKills", entry.kills);
+        PlayerPrefs.SetInt("FinalWaves", entry.wave);
         PlayerPrefs.Save();
+
+        finalScoreSaved = true;
+    }
+
+    public void HideScoreText()
+    {
+        if (scoreText != null)
+        {
+            scoreText.gameObject.SetActive(false);
+        }
+    }
+
+    private void UpdateScoreTextVisibility()
+    {
+        if (scoreText != null)
+        {
+            scoreText.gameObject.SetActive(showScoreDuringGameplay);
+        }
+    }
+
+    private void EnsureGameplayBinder()
+    {
+        if (GetComponent<ScoreGameplayBinder>() == null)
+        {
+            gameObject.AddComponent<ScoreGameplayBinder>();
+        }
     }
 }
 
