@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
@@ -33,6 +34,7 @@ public class PlayerMovement : MonoBehaviour
     private bool jumpPressed;
     private bool isGrounded;
     private bool isOnPath;
+    private bool hasCheckedGround;
     private bool hasWarnedMissingPathTag;
 
     private bool isAimRotationOverriding;
@@ -44,6 +46,8 @@ public class PlayerMovement : MonoBehaviour
     public bool HasMoveInput => moveInput.sqrMagnitude > 0.01f;
     public float CurrentPlanarSpeed => GetHorizontalVelocity().magnitude;
     public Vector3 CurrentPlanarVelocity => GetHorizontalVelocity();
+    public event Action Jumped;
+    public event Action Landed;
 
     private void Awake()
     {
@@ -233,12 +237,15 @@ public class PlayerMovement : MonoBehaviour
         rb.linearVelocity = velocity;
 
         rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+        Jumped?.Invoke();
 
         jumpPressed = false;
     }
 
     private void CheckGround()
     {
+        bool wasGrounded = isGrounded;
+
         if (Physics.Raycast(
             transform.position,
             Vector3.down,
@@ -248,11 +255,19 @@ public class PlayerMovement : MonoBehaviour
         {
             isGrounded = true;
             isOnPath = HasPathTag(hit.collider);
+
+            if (hasCheckedGround && !wasGrounded)
+            {
+                Landed?.Invoke();
+            }
+
+            hasCheckedGround = true;
             return;
         }
 
         isGrounded = false;
         isOnPath = false;
+        hasCheckedGround = true;
     }
 
     private Vector3 GetHorizontalVelocity()
