@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public sealed class WaveExecutionCoordinator
@@ -10,6 +11,7 @@ public sealed class WaveExecutionCoordinator
     private readonly EnemySpawnFeedback spawnFeedback;
     private readonly MainMenuMusicPlayer musicPlayer;
     private readonly float roundMusicVolume;
+    private readonly int activeTargetsPerWave;
 
     public WaveExecutionCoordinator(
         SpawnPoint[] spawnPoints,
@@ -17,7 +19,8 @@ public sealed class WaveExecutionCoordinator
         UIWave uiWave,
         EnemySpawnFeedback spawnFeedback,
         MainMenuMusicPlayer musicPlayer,
-        float roundMusicVolume)
+        float roundMusicVolume,
+        int activeTargetsPerWave)
     {
         this.spawnPoints = spawnPoints;
         this.timeBetweenWaves = timeBetweenWaves;
@@ -25,6 +28,7 @@ public sealed class WaveExecutionCoordinator
         this.spawnFeedback = spawnFeedback;
         this.musicPlayer = musicPlayer;
         this.roundMusicVolume = roundMusicVolume;
+        this.activeTargetsPerWave = Mathf.Max(1, activeTargetsPerWave);
     }
 
     public bool IsWaveRunning { get; private set; }
@@ -75,13 +79,15 @@ public sealed class WaveExecutionCoordinator
         }
 
         IsWaveRunning = true;
-        PendingSpawnsInCurrentWave = Mathf.Max(0, wave.enemyCount);
+        PendingSpawnsInCurrentWave = wave.enemyCount <= 0
+            ? 0
+            : Mathf.Max(1, wave.enemyCount);
 
-        DefendableBuilding selectedTargetBuilding = objectiveDirector != null
-            ? objectiveDirector.SelectTargetForNewWave(wave)
+        IReadOnlyList<DefendableBuilding> selectedTargetBuildings = objectiveDirector != null
+            ? objectiveDirector.SelectTargetsForNewWave(activeTargetsPerWave)
             : null;
 
-        if (selectedTargetBuilding == null)
+        if (selectedTargetBuildings == null || selectedTargetBuildings.Count == 0)
         {
             Debug.LogWarning("No queda ningun edificio con vida para iniciar la wave '" + wave.waveName + "'.");
             CancelActiveWaveState();
@@ -111,7 +117,7 @@ public sealed class WaveExecutionCoordinator
             uiWave.HideWaveUI();
         }
 
-        objectiveDirector?.ShowActiveTarget();
+        objectiveDirector?.ShowActiveTargets();
 
         int enemyIndex = 0;
 
@@ -147,7 +153,11 @@ public sealed class WaveExecutionCoordinator
 
             if (enemyChase != null)
             {
-                enemyChase.SetTargetBuilding(objectiveDirector != null ? objectiveDirector.ActiveTargetBuilding : null);
+                DefendableBuilding spawnTargetBuilding = objectiveDirector != null
+                    ? objectiveDirector.GetTargetForSpawn(enemyIndex)
+                    : null;
+
+                enemyChase.SetTargetBuilding(spawnTargetBuilding);
                 onEnemyChaseSpawned?.Invoke(enemyChase);
             }
 

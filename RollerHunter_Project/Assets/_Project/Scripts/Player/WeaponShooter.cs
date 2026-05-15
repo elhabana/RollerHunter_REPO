@@ -36,7 +36,7 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private WeaponConfig weaponConfig;
 
     [Header("Shooting")]
-    [SerializeField] private float damage = 10f;
+    [SerializeField] private float damage = 35f;
     [SerializeField] private float fireRate = 0.3f;
     [SerializeField] private float shootDistance = 100f;
     [SerializeField] private float aimPriorityDuration = 0.2f;

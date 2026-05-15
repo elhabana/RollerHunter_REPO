@@ -28,4 +28,11 @@ public class CameraConfig : ScriptableObject
     [Header("Aim Zoom")]
     public float aimFieldOfView = 52f;
     public float aimZoomSpeed = 10f;
+
+    [Header("Speed FOV")]
+    public bool enableSpeedFieldOfView = true;
+    public float speedFovStartSpeed = 10f;
+    public float speedFovMaxSpeed = 24f;
+    public float speedFovBonus = 8f;
+    public float speedFovSmoothSpeed = 6f;
 }

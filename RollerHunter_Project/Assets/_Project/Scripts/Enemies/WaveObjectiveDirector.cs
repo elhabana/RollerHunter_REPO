@@ -6,6 +6,7 @@ public sealed class WaveObjectiveDirector
 {
     private readonly DefendableBuilding[] defendableBuildings;
     private readonly UIBuildingObjective buildingObjectiveUI;
+    private readonly List<DefendableBuilding> activeTargetBuildings = new List<DefendableBuilding>();
 
     public WaveObjectiveDirector(DefendableBuilding[] defendableBuildings, UIBuildingObjective buildingObjectiveUI)
     {
@@ -13,7 +14,8 @@ public sealed class WaveObjectiveDirector
         this.buildingObjectiveUI = buildingObjectiveUI;
     }
 
-    public DefendableBuilding ActiveTargetBuilding { get; private set; }
+    public DefendableBuilding ActiveTargetBuilding => activeTargetBuildings.Count > 0 ? activeTargetBuildings[0] : null;
+    public IReadOnlyList<DefendableBuilding> ActiveTargetBuildings => activeTargetBuildings;
 
     public event Action<DefendableBuilding> OnActiveTargetDestroyed;
 
@@ -22,26 +24,33 @@ public sealed class WaveObjectiveDirector
         return GetRandomAliveBuilding() != null;
     }
 
-    public DefendableBuilding SelectTargetForNewWave(WaveSpawner.Wave wave)
+    public IReadOnlyList<DefendableBuilding> SelectTargetsForNewWave(int targetCount)
     {
-        DefendableBuilding randomAliveBuilding = GetRandomAliveBuilding();
+        ClearActiveTarget();
 
-        if (randomAliveBuilding != null)
+        int resolvedTargetCount = Mathf.Max(1, targetCount);
+        List<DefendableBuilding> availableBuildings = GetAliveBuildings();
+
+        if (availableBuildings.Count == 0)
         {
-            SetActiveTargetBuilding(randomAliveBuilding);
-            return randomAliveBuilding;
+            return activeTargetBuildings;
         }
 
-        DefendableBuilding configuredBuilding = wave != null ? wave.targetBuilding : null;
-
-        if (configuredBuilding != null && !configuredBuilding.IsDestroyed)
+        while (activeTargetBuildings.Count < resolvedTargetCount && availableBuildings.Count > 0)
         {
-            SetActiveTargetBuilding(configuredBuilding);
-            return configuredBuilding;
+            int selectedIndex = UnityEngine.Random.Range(0, availableBuildings.Count);
+            DefendableBuilding selectedBuilding = availableBuildings[selectedIndex];
+            availableBuildings.RemoveAt(selectedIndex);
+            AddActiveTargetBuilding(selectedBuilding);
         }
 
-        SetActiveTargetBuilding(null);
-        return null;
+        return activeTargetBuildings;
+    }
+
+    public DefendableBuilding SelectTargetForNewWave()
+    {
+        IReadOnlyList<DefendableBuilding> selectedTargets = SelectTargetsForNewWave(1);
+        return selectedTargets.Count > 0 ? selectedTargets[0] : null;
     }
 
     public DefendableBuilding SelectNextAliveTarget()
@@ -49,33 +58,65 @@ public sealed class WaveObjectiveDirector
         return GetRandomAliveBuilding();
     }
 
+    public bool HasActiveTarget(DefendableBuilding building)
+    {
+        return building != null && activeTargetBuildings.Contains(building);
+    }
+
+    public bool HasActiveTargets()
+    {
+        return activeTargetBuildings.Count > 0;
+    }
+
+    public DefendableBuilding GetTargetForSpawn(int spawnIndex)
+    {
+        if (activeTargetBuildings.Count == 0)
+            return null;
+
+        int targetIndex = Mathf.Abs(spawnIndex) % activeTargetBuildings.Count;
+        return activeTargetBuildings[targetIndex];
+    }
+
     public void SetActiveTargetBuilding(DefendableBuilding building)
     {
-        if (ActiveTargetBuilding == building)
-            return;
+        ClearActiveTarget();
 
-        if (ActiveTargetBuilding != null)
+        if (building != null)
         {
-            ActiveTargetBuilding.OnDestroyed -= HandleActiveTargetDestroyed;
-            ActiveTargetBuilding.StopRoundMarkerVfx();
+            AddActiveTargetBuilding(building);
         }
+    }
 
-        ActiveTargetBuilding = building;
-
-        if (ActiveTargetBuilding == null)
+    public void ReassignAliveEnemiesAcrossActiveTargets(WaveEnemyRoster enemyRoster)
+    {
+        if (enemyRoster == null)
             return;
 
-        ActiveTargetBuilding.OnDestroyed -= HandleActiveTargetDestroyed;
-        ActiveTargetBuilding.OnDestroyed += HandleActiveTargetDestroyed;
-        ActiveTargetBuilding.PlayRoundMarkerVfx();
+        enemyRoster.AssignTargetBuildingsToAliveEnemies(activeTargetBuildings);
+    }
+
+    private void AddActiveTargetBuilding(DefendableBuilding building)
+    {
+        if (building == null || building.IsDestroyed || activeTargetBuildings.Contains(building))
+            return;
+
+        activeTargetBuildings.Add(building);
+        building.OnDestroyed -= HandleActiveTargetDestroyed;
+        building.OnDestroyed += HandleActiveTargetDestroyed;
+        building.PlayRoundMarkerVfx();
     }
 
     public void ShowActiveTarget()
     {
-        if (buildingObjectiveUI == null || ActiveTargetBuilding == null)
+        ShowActiveTargets();
+    }
+
+    public void ShowActiveTargets()
+    {
+        if (buildingObjectiveUI == null || activeTargetBuildings.Count == 0)
             return;
 
-        buildingObjectiveUI.ShowBuilding(ActiveTargetBuilding);
+        buildingObjectiveUI.ShowBuildings(activeTargetBuildings);
     }
 
     public void HideObjective()
@@ -85,23 +126,51 @@ public sealed class WaveObjectiveDirector
 
     public void ClearActiveTarget()
     {
-        if (ActiveTargetBuilding == null)
-            return;
+        for (int i = 0; i < activeTargetBuildings.Count; i++)
+        {
+            DefendableBuilding building = activeTargetBuildings[i];
 
-        ActiveTargetBuilding.OnDestroyed -= HandleActiveTargetDestroyed;
-        ActiveTargetBuilding.StopRoundMarkerVfx();
-        ActiveTargetBuilding = null;
+            if (building == null)
+                continue;
+
+            building.OnDestroyed -= HandleActiveTargetDestroyed;
+            building.StopRoundMarkerVfx();
+        }
+
+        activeTargetBuildings.Clear();
     }
 
     private void HandleActiveTargetDestroyed(DefendableBuilding destroyedBuilding)
     {
+        RemoveActiveTargetBuilding(destroyedBuilding);
         OnActiveTargetDestroyed?.Invoke(destroyedBuilding);
+    }
+
+    private void RemoveActiveTargetBuilding(DefendableBuilding building)
+    {
+        if (building == null)
+            return;
+
+        building.OnDestroyed -= HandleActiveTargetDestroyed;
+        building.StopRoundMarkerVfx();
+        activeTargetBuildings.Remove(building);
     }
 
     private DefendableBuilding GetRandomAliveBuilding()
     {
-        if (defendableBuildings == null || defendableBuildings.Length == 0)
+        List<DefendableBuilding> aliveBuildings = GetAliveBuildings();
+
+        if (aliveBuildings.Count == 0)
             return null;
+
+        int selectedIndex = UnityEngine.Random.Range(0, aliveBuildings.Count);
+        return aliveBuildings[selectedIndex];
+    }
+
+    private List<DefendableBuilding> GetAliveBuildings()
+    {
+        if (defendableBuildings == null || defendableBuildings.Length == 0)
+            return new List<DefendableBuilding>();
 
         List<DefendableBuilding> aliveBuildings = new List<DefendableBuilding>();
 
@@ -115,10 +184,6 @@ public sealed class WaveObjectiveDirector
             aliveBuildings.Add(building);
         }
 
-        if (aliveBuildings.Count == 0)
-            return null;
-
-        int selectedIndex = UnityEngine.Random.Range(0, aliveBuildings.Count);
-        return aliveBuildings[selectedIndex];
+        return aliveBuildings;
     }
 }

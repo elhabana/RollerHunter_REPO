@@ -5,7 +5,8 @@ using UnityEngine.AI;
 
 public sealed class WaveStartupCoordinator
 {
-    private readonly WaveSpawner.Wave[] waves;
+    private readonly GameObject enemyPrefab;
+    private readonly AudioClip[] waveMusicClips;
     private readonly SpawnPoint[] spawnPoints;
     private readonly EnemySpawnFeedback spawnFeedback;
     private readonly UILoading loadingPanel;
@@ -15,7 +16,8 @@ public sealed class WaveStartupCoordinator
     private readonly float warmupCompletionTarget;
 
     public WaveStartupCoordinator(
-        WaveSpawner.Wave[] waves,
+        GameObject enemyPrefab,
+        AudioClip[] waveMusicClips,
         SpawnPoint[] spawnPoints,
         EnemySpawnFeedback spawnFeedback,
         UILoading loadingPanel,
@@ -24,7 +26,8 @@ public sealed class WaveStartupCoordinator
         float transitionSceneLoadShare,
         float warmupCompletionTarget)
     {
-        this.waves = waves;
+        this.enemyPrefab = enemyPrefab;
+        this.waveMusicClips = waveMusicClips;
         this.spawnPoints = spawnPoints;
         this.spawnFeedback = spawnFeedback;
         this.loadingPanel = loadingPanel;
@@ -114,14 +117,14 @@ public sealed class WaveStartupCoordinator
 
     private IEnumerator PreloadWaveMusic(int startIndex, float progressStart = -1f, float progressEnd = -1f)
     {
-        if (waves == null || waves.Length == 0)
+        if (waveMusicClips == null || waveMusicClips.Length == 0)
         {
             TrySetLoadingProgress(progressEnd);
             yield break;
         }
 
         HashSet<AudioClip> loadedClips = new HashSet<AudioClip>();
-        int clipCount = CountUniqueWaveMusicClips(startIndex);
+        int clipCount = CountUniqueWaveMusicClips();
 
         if (clipCount <= 0)
         {
@@ -133,9 +136,9 @@ public sealed class WaveStartupCoordinator
 
         int loadedClipCount = 0;
 
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
+        for (int i = 0; i < waveMusicClips.Length; i++)
         {
-            AudioClip clip = waves[i] != null ? waves[i].musicClip : null;
+            AudioClip clip = waveMusicClips[i];
 
             if (clip == null || !loadedClips.Add(clip))
                 continue;
@@ -155,7 +158,7 @@ public sealed class WaveStartupCoordinator
 
     private IEnumerator WarmupWaveAssets(int startIndex, float progressStart = -1f, float progressEnd = -1f)
     {
-        if (waves == null || waves.Length == 0)
+        if (enemyPrefab == null)
         {
             TrySetLoadingProgress(progressEnd);
             yield break;
@@ -164,8 +167,7 @@ public sealed class WaveStartupCoordinator
         yield return null;
         yield return null;
 
-        int prefabCount = CountUniqueEnemyPrefabs(startIndex);
-        int totalSteps = prefabCount;
+        int totalSteps = 1;
 
         if (spawnFeedback != null && startIndex <= 0)
         {
@@ -187,20 +189,10 @@ public sealed class WaveStartupCoordinator
             UpdateLoadingProgress(progressStart, progressEnd, completedSteps, totalSteps);
         }
 
-        HashSet<GameObject> warmedPrefabs = new HashSet<GameObject>();
-
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
-        {
-            GameObject enemyPrefab = waves[i] != null ? waves[i].enemyPrefab : null;
-
-            if (enemyPrefab == null || !warmedPrefabs.Add(enemyPrefab))
-                continue;
-
-            yield return WarmupEnemyPrefab(enemyPrefab);
-            completedSteps++;
-            UpdateLoadingProgress(progressStart, progressEnd, completedSteps, totalSteps);
-            yield return null;
-        }
+        yield return WarmupEnemyPrefab(enemyPrefab);
+        completedSteps++;
+        UpdateLoadingProgress(progressStart, progressEnd, completedSteps, totalSteps);
+        yield return null;
     }
 
     private IEnumerator WarmupEnemyPrefab(GameObject enemyPrefab)
@@ -254,13 +246,13 @@ public sealed class WaveStartupCoordinator
         loadingPanel.SetProgress(Mathf.Lerp(progressStart, progressEnd, t));
     }
 
-    private int CountUniqueWaveMusicClips(int startIndex)
+    private int CountUniqueWaveMusicClips()
     {
         HashSet<AudioClip> uniqueClips = new HashSet<AudioClip>();
 
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
+        for (int i = 0; i < waveMusicClips.Length; i++)
         {
-            AudioClip clip = waves[i] != null ? waves[i].musicClip : null;
+            AudioClip clip = waveMusicClips[i];
 
             if (clip != null)
             {
@@ -269,22 +261,5 @@ public sealed class WaveStartupCoordinator
         }
 
         return uniqueClips.Count;
-    }
-
-    private int CountUniqueEnemyPrefabs(int startIndex)
-    {
-        HashSet<GameObject> uniquePrefabs = new HashSet<GameObject>();
-
-        for (int i = Mathf.Max(startIndex, 0); i < waves.Length; i++)
-        {
-            GameObject enemyPrefab = waves[i] != null ? waves[i].enemyPrefab : null;
-
-            if (enemyPrefab != null)
-            {
-                uniquePrefabs.Add(enemyPrefab);
-            }
-        }
-
-        return uniquePrefabs.Count;
     }
 }

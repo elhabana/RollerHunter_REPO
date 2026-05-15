@@ -1,19 +1,28 @@
-using System;
+using UnityEngine;
 
 public sealed class WaveProgressionCoordinator
 {
-    private WaveSpawner.Wave[] waves;
-    private int currentWaveIndex;
+    private const float FirstRoundSpawnInterval = 2f;
+    private const float MinSpawnInterval = 0.35f;
+    private const float SpawnIntervalDecreasePerRound = 0.08f;
+    private const float EnemyGrowthPerRound = 1.5f;
+    private const int EnemiesPerMusicIntensityStep = 10;
 
-    public WaveProgressionCoordinator(WaveSpawner.Wave[] waves)
+    private GameObject enemyPrefab;
+    private int firstRoundEnemyCount;
+    private AudioClip[] waveMusicClips;
+    private int nextWaveNumber = 1;
+
+    public WaveProgressionCoordinator(GameObject enemyPrefab, int firstRoundEnemyCount, AudioClip[] waveMusicClips)
     {
-        this.waves = waves;
+        SetConfig(enemyPrefab, firstRoundEnemyCount, waveMusicClips);
     }
 
-    public void SetWaves(WaveSpawner.Wave[] waves)
+    public void SetConfig(GameObject enemyPrefab, int firstRoundEnemyCount, AudioClip[] waveMusicClips)
     {
-        this.waves = waves;
-        currentWaveIndex = 0;
+        this.enemyPrefab = enemyPrefab;
+        this.firstRoundEnemyCount = Mathf.Max(1, firstRoundEnemyCount);
+        this.waveMusicClips = waveMusicClips;
     }
 
     public bool TryGetNextWave(out WaveSpawner.Wave wave, out int waveIndex, out int waveNumber)
@@ -22,23 +31,35 @@ public sealed class WaveProgressionCoordinator
         waveIndex = -1;
         waveNumber = -1;
 
-        if (waves == null || waves.Length == 0)
+        if (enemyPrefab == null)
             return false;
 
-        for (int i = Math.Max(currentWaveIndex, 0); i < waves.Length; i++)
+        waveNumber = Mathf.Max(1, nextWaveNumber);
+        waveIndex = waveNumber - 1;
+        int completedRounds = waveNumber - 1;
+
+        int enemyCount = firstRoundEnemyCount + Mathf.FloorToInt(completedRounds * EnemyGrowthPerRound);
+
+        wave = new WaveSpawner.Wave
         {
-            WaveSpawner.Wave candidate = waves[i];
+            waveName = "Wave " + waveNumber,
+            enemyPrefab = enemyPrefab,
+            enemyCount = enemyCount,
+            timeBetweenSpawns = Mathf.Max(MinSpawnInterval, FirstRoundSpawnInterval - (completedRounds * SpawnIntervalDecreasePerRound)),
+            musicClip = ResolveMusicClip(enemyCount)
+        };
 
-            if (candidate == null || candidate.enemyPrefab == null)
-                continue;
+        nextWaveNumber++;
+        return true;
+    }
 
-            wave = candidate;
-            waveIndex = i;
-            waveNumber = i + 1;
-            currentWaveIndex = i + 1;
-            return true;
-        }
+    private AudioClip ResolveMusicClip(int enemyCount)
+    {
+        if (waveMusicClips == null || waveMusicClips.Length == 0)
+            return null;
 
-        return false;
+        int intensityIndex = Mathf.Max(0, (enemyCount / EnemiesPerMusicIntensityStep));
+        int clipIndex = Mathf.Clamp(intensityIndex, 0, waveMusicClips.Length - 1);
+        return waveMusicClips[clipIndex];
     }
 }

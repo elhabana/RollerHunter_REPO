@@ -1,4 +1,5 @@
 using TMPro;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,6 +15,7 @@ public class UIBuildingObjective : MonoBehaviour
     [SerializeField] private Slider healthSlider;
 
     private DefendableBuilding currentBuilding;
+    private readonly List<DefendableBuilding> subscribedBuildings = new List<DefendableBuilding>();
     private CanvasGroup canvasGroup;
     private Canvas rootCanvas;
     private float hideAtTime = -1f;
@@ -64,6 +66,34 @@ public class UIBuildingObjective : MonoBehaviour
         {
             currentBuilding.OnHealthChanged += HandleBuildingHealthChanged;
             currentBuilding.OnDestroyed += HandleBuildingHealthChanged;
+            subscribedBuildings.Add(currentBuilding);
+        }
+    }
+
+    public void ShowBuildings(IReadOnlyList<DefendableBuilding> buildings)
+    {
+        UnsubscribeFromCurrentBuilding();
+
+        currentBuilding = buildings != null && buildings.Count > 0 ? buildings[0] : null;
+        hideAtTime = -1f;
+        RefreshUI();
+        SetVisible(false);
+
+        if (buildings == null)
+            return;
+
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            DefendableBuilding building = buildings[i];
+
+            if (building == null)
+                continue;
+
+            building.OnHealthChanged -= HandleBuildingHealthChanged;
+            building.OnHealthChanged += HandleBuildingHealthChanged;
+            building.OnDestroyed -= HandleBuildingHealthChanged;
+            building.OnDestroyed += HandleBuildingHealthChanged;
+            subscribedBuildings.Add(building);
         }
     }
 
@@ -77,6 +107,7 @@ public class UIBuildingObjective : MonoBehaviour
 
     private void HandleBuildingHealthChanged(DefendableBuilding building)
     {
+        currentBuilding = building;
         RefreshUI();
         SetVisible(true);
         hideAtTime = Time.time + hideDelayAfterDamage;
@@ -182,11 +213,16 @@ public class UIBuildingObjective : MonoBehaviour
 
     private void UnsubscribeFromCurrentBuilding()
     {
-        if (currentBuilding == null)
-            return;
+        for (int i = 0; i < subscribedBuildings.Count; i++)
+        {
+            if (subscribedBuildings[i] == null)
+                continue;
 
-        currentBuilding.OnHealthChanged -= HandleBuildingHealthChanged;
-        currentBuilding.OnDestroyed -= HandleBuildingHealthChanged;
+            subscribedBuildings[i].OnHealthChanged -= HandleBuildingHealthChanged;
+            subscribedBuildings[i].OnDestroyed -= HandleBuildingHealthChanged;
+        }
+
+        subscribedBuildings.Clear();
     }
 
     private void OnDestroy()

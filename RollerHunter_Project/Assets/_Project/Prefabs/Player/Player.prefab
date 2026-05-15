@@ -165,7 +165,7 @@ MonoBehaviour:
   firePoint: {fileID: 8627871171992003042}
   cameraController: {fileID: 0}
   weaponConfig: {fileID: 0}
-  damage: 20
+  damage: 35
   fireRate: 0.3
   shootDistance: 100
   aimPriorityDuration: 0.2
@@ -670,7 +670,10 @@ MonoBehaviour:
   vfxPoint: {fileID: 8003802803016055612}
   loopVfxPrefab: {fileID: 8611513104926055126, guid: 3535ca9d47f2b634e8d624b4b50de4b8, type: 3}
   startSpeedThreshold: 8
-  stopSpeedThreshold: 17
+  stopSpeedThreshold: 4
+  maxIntensitySpeed: 24
+  minActiveIntensity: 0.25
+  maxEmissionMultiplier: 1.8
   requireGrounded: 1
   fadeSpeed: 6
 --- !u!114 &2498711246095740553

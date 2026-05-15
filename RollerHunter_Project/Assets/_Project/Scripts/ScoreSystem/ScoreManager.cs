@@ -13,7 +13,9 @@ public class ScoreManager : MonoBehaviour
 
     private float survivalTime;
     private int currentScore;
+    private int displayedScore = int.MinValue;
     private bool finalScoreSaved;
+    private bool hasAppliedScoreTextVisibility;
 
     void Awake()
     {
@@ -30,12 +32,21 @@ public class ScoreManager : MonoBehaviour
         }
 
         CalculateScore();
+        RefreshScoreText();
+    }
 
-        if (scoreText != null)
-        {
-            UpdateScoreTextVisibility();
-            scoreText.text = "Score: " + currentScore;
-        }
+    private void RefreshScoreText()
+    {
+        if (scoreText == null)
+            return;
+
+        UpdateScoreTextVisibility();
+
+        if (!showScoreDuringGameplay || displayedScore == currentScore)
+            return;
+
+        displayedScore = currentScore;
+        scoreText.text = "Score: " + currentScore;
     }
 
     void CalculateScore()
@@ -114,10 +125,14 @@ public class ScoreManager : MonoBehaviour
 
     private void UpdateScoreTextVisibility()
     {
-        if (scoreText != null)
-        {
-            scoreText.gameObject.SetActive(showScoreDuringGameplay);
-        }
+        if (scoreText == null)
+            return;
+
+        if (hasAppliedScoreTextVisibility && scoreText.gameObject.activeSelf == showScoreDuringGameplay)
+            return;
+
+        scoreText.gameObject.SetActive(showScoreDuringGameplay);
+        hasAppliedScoreTextVisibility = true;
     }
 
     private void EnsureGameplayBinder()

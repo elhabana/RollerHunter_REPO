@@ -4,7 +4,7 @@ using UnityEngine;
 public class WeaponConfig : ScriptableObject
 {
     [Header("Shooting")]
-    public float damage = 10f;
+    public float damage = 35f;
     public float fireRate = 0.3f;
     public float shootDistance = 100f;
     public float aimPriorityDuration = 0.2f;

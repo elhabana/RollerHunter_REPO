@@ -3,7 +3,7 @@ using UnityEngine;
 public class EnemyMeleeAttack : MonoBehaviour
 {
     [Header("Attack")]
-    [SerializeField] private float damage = 10f;
+    [SerializeField] private float damage = 18f;
     [SerializeField] private float attackRate = 1f;
     [SerializeField] private EnemyChase enemyChase;
 

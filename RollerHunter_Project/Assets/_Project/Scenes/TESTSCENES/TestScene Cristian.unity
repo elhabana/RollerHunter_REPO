@@ -4626,7 +4626,7 @@ MonoBehaviour:
   playerMovement: {fileID: 2061397980}
   firePoint: {fileID: 1913668022}
   cameraController: {fileID: 0}
-  damage: 20
+  damage: 35
   fireRate: 0.3
   shootDistance: 100
   aimPriorityDuration: 0.2

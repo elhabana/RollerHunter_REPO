@@ -7,6 +7,7 @@ public class CameraController : MonoBehaviour
 
     [Header("Target")]
     [SerializeField] private Transform target;
+    [SerializeField] private PlayerMovement playerMovement;
     [SerializeField] private CameraConfig cameraConfig;
 
     [Header("Follow")]
@@ -38,6 +39,13 @@ public class CameraController : MonoBehaviour
     [SerializeField] private float aimFieldOfView = 52f;
     [SerializeField] private float aimZoomSpeed = 10f;
 
+    [Header("Speed FOV")]
+    [SerializeField] private bool enableSpeedFieldOfView = true;
+    [SerializeField] private float speedFovStartSpeed = 10f;
+    [SerializeField] private float speedFovMaxSpeed = 24f;
+    [SerializeField] private float speedFovBonus = 8f;
+    [SerializeField] private float speedFovSmoothSpeed = 6f;
+
     private float yaw;
     private float pitch;
     private float currentDistance;
@@ -63,6 +71,11 @@ public class CameraController : MonoBehaviour
         if (controlledCamera != null)
         {
             defaultFieldOfView = controlledCamera.fieldOfView;
+        }
+
+        if (playerMovement == null && target != null)
+        {
+            playerMovement = target.GetComponentInParent<PlayerMovement>();
         }
 
         currentDistance = defaultDistance;
@@ -445,12 +458,29 @@ public class CameraController : MonoBehaviour
         if (controlledCamera == null)
             return;
 
-        float targetFieldOfView = isAimZoomActive ? aimFieldOfView : defaultFieldOfView;
+        float targetFieldOfView = isAimZoomActive ? aimFieldOfView : ResolveSpeedFieldOfView();
+        float activeZoomSpeed = isAimZoomActive ? aimZoomSpeed : Mathf.Max(0.01f, speedFovSmoothSpeed);
+
         controlledCamera.fieldOfView = Mathf.Lerp(
             controlledCamera.fieldOfView,
             targetFieldOfView,
-            aimZoomSpeed * Time.deltaTime
+            activeZoomSpeed * Time.deltaTime
         );
+    }
+
+    private float ResolveSpeedFieldOfView()
+    {
+        if (playerMovement == null && target != null)
+        {
+            playerMovement = target.GetComponentInParent<PlayerMovement>();
+        }
+
+        if (!enableSpeedFieldOfView || playerMovement == null || speedFovBonus <= 0f)
+            return defaultFieldOfView;
+
+        float maxSpeed = Mathf.Max(speedFovStartSpeed + 0.01f, speedFovMaxSpeed);
+        float speedRatio = Mathf.InverseLerp(speedFovStartSpeed, maxSpeed, playerMovement.CurrentPlanarSpeed);
+        return defaultFieldOfView + speedFovBonus * speedRatio;
     }
 
     private void ApplyConfigIfAssigned()
@@ -476,5 +506,10 @@ public class CameraController : MonoBehaviour
         overlapResolutionSteps = cameraConfig.overlapResolutionSteps;
         aimFieldOfView = cameraConfig.aimFieldOfView;
         aimZoomSpeed = cameraConfig.aimZoomSpeed;
+        enableSpeedFieldOfView = cameraConfig.enableSpeedFieldOfView;
+        speedFovStartSpeed = cameraConfig.speedFovStartSpeed;
+        speedFovMaxSpeed = cameraConfig.speedFovMaxSpeed;
+        speedFovBonus = cameraConfig.speedFovBonus;
+        speedFovSmoothSpeed = cameraConfig.speedFovSmoothSpeed;
     }
 }

@@ -13,6 +13,9 @@ public class PlayerSkateMovementVFX : MonoBehaviour
     [Header("Activation")]
     [SerializeField] private float startSpeedThreshold = 1.5f;
     [SerializeField] private float stopSpeedThreshold = 0.75f;
+    [SerializeField] private float maxIntensitySpeed = 24f;
+    [SerializeField] private float minActiveIntensity = 0.25f;
+    [SerializeField] private float maxEmissionMultiplier = 1.8f;
     [SerializeField] private bool requireGrounded = true;
     [SerializeField] private float fadeSpeed = 6f;
 
@@ -30,7 +33,13 @@ public class PlayerSkateMovementVFX : MonoBehaviour
             playerMovement = GetComponent<PlayerMovement>();
         }
 
+        NormalizeThresholds();
         CreateLoopInstanceIfNeeded();
+    }
+
+    private void OnValidate()
+    {
+        NormalizeThresholds();
     }
 
     private void LateUpdate()
@@ -41,7 +50,7 @@ public class PlayerSkateMovementVFX : MonoBehaviour
         CreateLoopInstanceIfNeeded();
         SyncVfxTransform();
 
-        targetIntensity = ShouldActivate() ? 1f : 0f;
+        targetIntensity = ShouldActivate() ? ResolveSpeedIntensity() : 0f;
         currentIntensity = Mathf.MoveTowards(
             currentIntensity,
             targetIntensity,
@@ -94,7 +103,8 @@ public class PlayerSkateMovementVFX : MonoBehaviour
             return;
 
         ParticleSystem.EmissionModule emissionModule = loopVfxInstance.emission;
-        emissionModule.rateOverTimeMultiplier = defaultEmissionRate * intensity;
+        float emissionIntensity = Mathf.Lerp(0f, maxEmissionMultiplier, intensity);
+        emissionModule.rateOverTimeMultiplier = defaultEmissionRate * emissionIntensity;
 
         if (loopVfxRenderer == null)
             return;
@@ -121,5 +131,25 @@ public class PlayerSkateMovementVFX : MonoBehaviour
     private bool HasColorProperty(Material material, int propertyId)
     {
         return material != null && material.HasProperty(propertyId);
+    }
+
+    private float ResolveSpeedIntensity()
+    {
+        if (playerMovement == null)
+            return 0f;
+
+        float maxSpeed = Mathf.Max(startSpeedThreshold + 0.01f, maxIntensitySpeed);
+        float speedRatio = Mathf.InverseLerp(startSpeedThreshold, maxSpeed, playerMovement.CurrentPlanarSpeed);
+        return Mathf.Lerp(minActiveIntensity, 1f, speedRatio);
+    }
+
+    private void NormalizeThresholds()
+    {
+        startSpeedThreshold = Mathf.Max(0.01f, startSpeedThreshold);
+        stopSpeedThreshold = Mathf.Clamp(stopSpeedThreshold, 0.01f, startSpeedThreshold);
+        maxIntensitySpeed = Mathf.Max(startSpeedThreshold + 0.01f, maxIntensitySpeed);
+        minActiveIntensity = Mathf.Clamp01(minActiveIntensity);
+        maxEmissionMultiplier = Mathf.Max(0f, maxEmissionMultiplier);
+        fadeSpeed = Mathf.Max(0.01f, fadeSpeed);
     }
 }

@@ -338,7 +338,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3004e6a005be57447b0447098bff51d0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyMeleeAttack
-  damage: 10
+  damage: 18
   attackRate: 1
   enemyChase: {fileID: 0}
 --- !u!1 &4184257720782084133

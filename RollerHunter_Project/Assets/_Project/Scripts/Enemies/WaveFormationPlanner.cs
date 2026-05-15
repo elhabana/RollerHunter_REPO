@@ -54,6 +54,54 @@ public sealed class WaveFormationPlanner
         }
     }
 
+    public void AssignFormation(List<EnemyChase> aliveEnemyChases, IReadOnlyList<DefendableBuilding> activeWaveTargetBuildings)
+    {
+        if (aliveEnemyChases == null || activeWaveTargetBuildings == null || activeWaveTargetBuildings.Count == 0)
+            return;
+
+        aliveEnemyChases.RemoveAll(chase => chase == null);
+
+        if (aliveEnemyChases.Count == 0)
+            return;
+
+        List<EnemyChase> targetGroup = new List<EnemyChase>();
+
+        for (int targetIndex = 0; targetIndex < activeWaveTargetBuildings.Count; targetIndex++)
+        {
+            DefendableBuilding targetBuilding = activeWaveTargetBuildings[targetIndex];
+
+            if (targetBuilding == null || targetBuilding.IsDestroyed)
+                continue;
+
+            targetGroup.Clear();
+
+            for (int chaseIndex = 0; chaseIndex < aliveEnemyChases.Count; chaseIndex++)
+            {
+                EnemyChase chase = aliveEnemyChases[chaseIndex];
+
+                if (chase == null)
+                    continue;
+
+                if (chase.GetTargetBuilding() == targetBuilding)
+                {
+                    targetGroup.Add(chase);
+                }
+            }
+
+            if (targetGroup.Count == 0)
+                continue;
+
+            float assaultAngleOffset = UnityEngine.Random.Range(0f, 360f);
+
+            for (int i = 0; i < targetGroup.Count; i++)
+            {
+                EnemyChase chase = targetGroup[i];
+                Vector3 assaultPoint = BuildAssaultPointForEnemy(targetBuilding, i, targetGroup.Count, assaultAngleOffset);
+                chase.SetTacticalRole(EnemyChase.TacticalRole.Assault, assaultPoint, true);
+            }
+        }
+    }
+
     private Vector3 BuildAssaultPointForEnemy(DefendableBuilding activeWaveTargetBuilding, int assaultIndex, int assaultCount, float angleOffset)
     {
         Vector3 targetPosition = activeWaveTargetBuilding.transform.position;

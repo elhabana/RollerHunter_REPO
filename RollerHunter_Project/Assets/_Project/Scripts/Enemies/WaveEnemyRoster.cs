@@ -48,6 +48,33 @@ public sealed class WaveEnemyRoster
         RosterChanged?.Invoke();
     }
 
+    public void AssignTargetBuildingsToAliveEnemies(IReadOnlyList<DefendableBuilding> buildings)
+    {
+        aliveEnemyChases.RemoveAll(chase => chase == null);
+
+        if (buildings == null || buildings.Count == 0)
+        {
+            AssignTargetBuildingToAliveEnemies(null);
+            return;
+        }
+
+        int assignedTargetIndex = 0;
+
+        for (int i = 0; i < aliveEnemyChases.Count; i++)
+        {
+            EnemyChase chase = aliveEnemyChases[i];
+
+            if (chase == null)
+                continue;
+
+            DefendableBuilding building = buildings[assignedTargetIndex % buildings.Count];
+            assignedTargetIndex++;
+            chase.SetTargetBuilding(building);
+        }
+
+        RosterChanged?.Invoke();
+    }
+
     public void SendAliveEnemiesToControlledIdle(WaveFormationPlanner formationPlanner, DefendableBuilding destroyedBuilding)
     {
         if (formationPlanner == null || destroyedBuilding == null)

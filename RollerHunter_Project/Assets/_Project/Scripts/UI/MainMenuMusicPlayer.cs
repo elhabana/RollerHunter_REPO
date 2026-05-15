@@ -83,6 +83,28 @@ public class MainMenuMusicPlayer : MonoBehaviour
 
         currentTargetVolume = Mathf.Clamp01(targetVolume);
 
+        if (audioSource.clip == clipToPlay && audioSource.isPlaying)
+        {
+            audioSource.loop = loop;
+
+            if (fadeCoroutine != null)
+            {
+                StopCoroutine(fadeCoroutine);
+            }
+
+            if (useFade && fadeDuration > 0f && !Mathf.Approximately(audioSource.volume, currentTargetVolume))
+            {
+                fadeCoroutine = StartCoroutine(FadeVolumeOnlyCoroutine(currentTargetVolume));
+            }
+            else
+            {
+                audioSource.volume = currentTargetVolume;
+                fadeCoroutine = null;
+            }
+
+            return;
+        }
+
         if (fadeCoroutine != null)
         {
             StopCoroutine(fadeCoroutine);
@@ -116,6 +138,12 @@ public class MainMenuMusicPlayer : MonoBehaviour
         audioSource.Play();
 
         yield return FadeVolume(0f, currentTargetVolume);
+        fadeCoroutine = null;
+    }
+
+    private System.Collections.IEnumerator FadeVolumeOnlyCoroutine(float targetVolume)
+    {
+        yield return FadeVolume(audioSource.volume, targetVolume);
         fadeCoroutine = null;
     }
 

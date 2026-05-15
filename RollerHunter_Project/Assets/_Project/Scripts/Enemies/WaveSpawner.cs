@@ -21,15 +21,18 @@ public class WaveSpawner : MonoBehaviour
     {
         public string waveName;
         public GameObject enemyPrefab;
-        public DefendableBuilding targetBuilding;
         public int enemyCount = 5;
         public float timeBetweenSpawns = 0.5f;
         public AudioClip musicClip;
     }
 
-    [Header("Waves")]
-    [SerializeField] private Wave[] waves;
+    [Header("Infinite Waves")]
     [SerializeField] private WaveSetConfig waveSetConfig;
+    [SerializeField] private GameObject enemyPrefab;
+    [SerializeField] [Min(1)] private int firstRoundEnemyCount = 3;
+    [Tooltip("Order clips from calm to intense. 1-9 enemies use the first clip, 10-19 the second, 20-29 the third, and higher counts stay on the last clip.")]
+    [SerializeField] private AudioClip[] waveMusicClips;
+    [SerializeField, HideInInspector] private Wave[] waves;
 
     [Header("Spawn Points")]
     [SerializeField] private SpawnPoint[] spawnPoints;
@@ -46,7 +49,8 @@ public class WaveSpawner : MonoBehaviour
 
     [Header("Buildings")]
     [SerializeField] private DefendableBuilding[] defendableBuildings;
-    [SerializeField] private int extraEnemiesPerDestroyedBuilding = 10;
+    [SerializeField] private int activeTargetsPerWave = 2;
+    [SerializeField] private int extraEnemiesPerDestroyedBuilding = 0;
 
     [Header("Enemy Tactics")]
     [SerializeField] private Vector2Int assaultGroupSizeRange = new Vector2Int(3, 5);
@@ -82,6 +86,7 @@ public class WaveSpawner : MonoBehaviour
     private void Awake()
     {
         ApplyConfigIfAssigned();
+        NormalizeDefenseObjectiveSettings();
         ResolveSceneReferences();
         SubscribeToPlayerDeath();
         RebuildEnemyRoster();
@@ -127,7 +132,7 @@ public class WaveSpawner : MonoBehaviour
         if (loadingPanel != null)
             yield break;
 
-        if (preloadWaveMusicOnStart)
+        if (preloadWaveMusicOnStart || warmupWaveAssetsInBackground)
         {
             int preloadStartIndex = startFirstWaveOnStart ? 1 : 0;
             StartCoroutine(PreloadUpcomingWaveContentCoroutine(preloadStartIndex));
@@ -199,18 +204,26 @@ public class WaveSpawner : MonoBehaviour
 
     private void HandleActiveWaveTargetDestroyed(DefendableBuilding destroyedBuilding)
     {
-        if (executionCoordinator == null || !executionCoordinator.IsWaveRunning || destroyedBuilding == null || objectiveDirector == null || destroyedBuilding != objectiveDirector.ActiveTargetBuilding)
+        if (executionCoordinator == null || !executionCoordinator.IsWaveRunning || destroyedBuilding == null || objectiveDirector == null)
             return;
 
-        DefendableBuilding nextTargetBuilding = objectiveDirector.SelectNextAliveTarget();
-
-        if (nextTargetBuilding == null)
+        if (!objectiveDirector.HasActiveTargets())
         {
-            executionCoordinator.CancelActiveWaveState();
-            objectiveDirector.ClearActiveTarget();
-            objectiveDirector.HideObjective();
+            DefendableBuilding nextTargetBuilding = objectiveDirector.SelectNextAliveTarget();
 
+            if (nextTargetBuilding != null)
+            {
+                objectiveDirector.SetActiveTargetBuilding(nextTargetBuilding);
+                objectiveDirector.ShowActiveTargets();
+                enemyRoster?.AssignTargetBuildingToAliveEnemies(nextTargetBuilding);
+                RefreshEnemyFormation();
+                return;
+            }
+
+            executionCoordinator.CancelActiveWaveState();
+            objectiveDirector.HideObjective();
             enemyRoster?.AssignTargetBuildingToAliveEnemies(null);
+
             if (playerWasKilled)
             {
                 enemyRoster?.SendAliveEnemiesToSpawnAndDespawn(spawnPoints, spawnFeedback);
@@ -233,10 +246,11 @@ public class WaveSpawner : MonoBehaviour
             return;
         }
 
-        executionCoordinator.AddPendingSpawns(extraEnemiesPerDestroyedBuilding);
-        objectiveDirector.SetActiveTargetBuilding(nextTargetBuilding);
-        objectiveDirector.ShowActiveTarget();
-        enemyRoster?.AssignTargetBuildingToAliveEnemies(objectiveDirector.ActiveTargetBuilding);
+        int extraSpawnsForDestroyedTarget = activeTargetsPerWave > 1 ? 0 : extraEnemiesPerDestroyedBuilding;
+        executionCoordinator.AddPendingSpawns(extraSpawnsForDestroyedTarget);
+        objectiveDirector.ShowActiveTargets();
+        objectiveDirector.ReassignAliveEnemiesAcrossActiveTargets(enemyRoster);
+        RefreshEnemyFormation();
     }
 
     private IEnumerator StartupWarmupCoroutine()
@@ -269,12 +283,13 @@ public class WaveSpawner : MonoBehaviour
             return;
 
         List<EnemyChase> chases = new List<EnemyChase>(enemyRoster.AliveEnemyChases);
-        formationPlanner.AssignFormation(chases, objectiveDirector.ActiveTargetBuilding);
+        formationPlanner.AssignFormation(chases, objectiveDirector.ActiveTargetBuildings);
     }
 
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
+        NormalizeDefenseObjectiveSettings();
         EnsureDefendableBuildingsFromConfig();
         RebuildEnemyRoster();
         RebuildStaticCoordinators();
@@ -347,18 +362,85 @@ public class WaveSpawner : MonoBehaviour
         }
     }
 
+    private void NormalizeDefenseObjectiveSettings()
+    {
+        firstRoundEnemyCount = Mathf.Max(1, firstRoundEnemyCount);
+        activeTargetsPerWave = activeTargetsPerWave <= 0 ? 2 : activeTargetsPerWave;
+
+        if (activeTargetsPerWave > 1)
+        {
+            extraEnemiesPerDestroyedBuilding = 0;
+        }
+        else
+        {
+            extraEnemiesPerDestroyedBuilding = Mathf.Max(0, extraEnemiesPerDestroyedBuilding);
+        }
+    }
+
     private void ApplyConfigIfAssigned()
     {
         if (waveSetConfig == null)
+        {
+            ApplyLegacyWaveFallbacks();
             return;
+        }
 
+        enemyPrefab = waveSetConfig.enemyPrefab;
+        firstRoundEnemyCount = waveSetConfig.firstRoundEnemyCount;
+        waveMusicClips = waveSetConfig.waveMusicClips;
         timeBetweenWaves = waveSetConfig.timeBetweenWaves;
         startFirstWaveOnStart = waveSetConfig.startFirstWaveOnStart;
+        activeTargetsPerWave = waveSetConfig.activeTargetsPerWave;
         roundMusicVolume = waveSetConfig.roundMusicVolume;
         preloadWaveMusicOnStart = waveSetConfig.preloadWaveMusicOnStart;
         warmupWaveAssetsInBackground = waveSetConfig.warmupWaveAssetsInBackground;
-        waves = WaveConfigMapper.BuildWavesFromConfig(waveSetConfig);
         defendableBuildings = WaveConfigMapper.BuildUniqueBuildingsFromConfig(waveSetConfig);
+    }
+
+    private void ApplyLegacyWaveFallbacks()
+    {
+        if (waves == null || waves.Length == 0)
+            return;
+
+        if (enemyPrefab == null)
+        {
+            enemyPrefab = FindFirstLegacyEnemyPrefab();
+        }
+
+        if (waveMusicClips == null || waveMusicClips.Length == 0)
+        {
+            waveMusicClips = BuildLegacyMusicClipList();
+        }
+    }
+
+    private GameObject FindFirstLegacyEnemyPrefab()
+    {
+        for (int i = 0; i < waves.Length; i++)
+        {
+            if (waves[i] != null && waves[i].enemyPrefab != null)
+            {
+                return waves[i].enemyPrefab;
+            }
+        }
+
+        return null;
+    }
+
+    private AudioClip[] BuildLegacyMusicClipList()
+    {
+        List<AudioClip> clips = new List<AudioClip>();
+
+        for (int i = 0; i < waves.Length; i++)
+        {
+            AudioClip clip = waves[i] != null ? waves[i].musicClip : null;
+
+            if (clip != null && !clips.Contains(clip))
+            {
+                clips.Add(clip);
+            }
+        }
+
+        return clips.ToArray();
     }
 
     private void RebuildStaticCoordinators()
@@ -394,7 +476,8 @@ public class WaveSpawner : MonoBehaviour
             uiWave,
             spawnFeedback,
             musicPlayer,
-            roundMusicVolume
+            roundMusicVolume,
+            activeTargetsPerWave
         );
     }
 
@@ -427,17 +510,18 @@ public class WaveSpawner : MonoBehaviour
     {
         if (progressionCoordinator == null)
         {
-            progressionCoordinator = new WaveProgressionCoordinator(waves);
+            progressionCoordinator = new WaveProgressionCoordinator(enemyPrefab, firstRoundEnemyCount, waveMusicClips);
             return;
         }
 
-        progressionCoordinator.SetWaves(waves);
+        progressionCoordinator.SetConfig(enemyPrefab, firstRoundEnemyCount, waveMusicClips);
     }
 
     private void RebuildStartupCoordinator()
     {
         startupCoordinator = new WaveStartupCoordinator(
-            waves,
+            enemyPrefab,
+            waveMusicClips,
             spawnPoints,
             spawnFeedback,
             loadingPanel,

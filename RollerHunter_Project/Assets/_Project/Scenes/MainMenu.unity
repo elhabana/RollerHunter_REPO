@@ -2122,8 +2122,8 @@ RectTransform:
   - {fileID: 2110063685}
   - {fileID: 735782390}
   - {fileID: 1233236596}
-  - {fileID: 1124837077}
   - {fileID: 476390458}
+  - {fileID: 1124837077}
   m_Father: {fileID: 1590380534}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -2210,8 +2210,8 @@ MonoBehaviour:
   loadingPanel: {fileID: 927413662}
   loadingMessage: Cargando...
   sceneLoadProgressShare: 0.65
-  playerNameInput: {fileID: 0}
-  playerNameInputController: {fileID: 0}
+  playerNameInput: {fileID: 1035657479}
+  playerNameInputController: {fileID: 1035657482}
   playerNameLabelObject: {fileID: 0}
   playerNameInputObject: {fileID: 0}
 --- !u!82 &927413659
