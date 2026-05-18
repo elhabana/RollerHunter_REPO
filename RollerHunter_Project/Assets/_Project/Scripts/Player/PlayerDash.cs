@@ -24,6 +24,24 @@ public class PlayerDash : MonoBehaviour
         }
     }
 
+    public void ApplyDashUpgrade(float speedMultiplier, float cooldownMultiplier, float durationMultiplier)
+    {
+        if (speedMultiplier > 0f)
+        {
+            boostSpeed *= speedMultiplier;
+        }
+
+        if (cooldownMultiplier > 0f)
+        {
+            boostCooldown = Mathf.Max(0.05f, boostCooldown * cooldownMultiplier);
+        }
+
+        if (durationMultiplier > 0f)
+        {
+            boostDuration = Mathf.Max(0.05f, boostDuration * durationMultiplier);
+        }
+    }
+
     IEnumerator Boost()
     {
         canBoost = false;

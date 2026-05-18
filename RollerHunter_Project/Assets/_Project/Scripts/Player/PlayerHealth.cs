@@ -87,6 +87,25 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
     }
 
+    public void ApplyMaxHealthBonus(float bonus, bool healByBonus)
+    {
+        if (bonus <= 0f)
+            return;
+
+        maxHealth += bonus;
+
+        if (healByBonus && !IsDead)
+        {
+            CurrentHealth = Mathf.Min(CurrentHealth + bonus, maxHealth);
+        }
+        else
+        {
+            CurrentHealth = Mathf.Min(CurrentHealth, maxHealth);
+        }
+
+        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+    }
+
     private void Die()
     {
         if (IsDead)

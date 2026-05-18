@@ -69,6 +69,9 @@ public class WaveSpawner : MonoBehaviour
     [SerializeField] private bool preloadWaveMusicOnStart = true;
     [SerializeField] private bool warmupWaveAssetsInBackground = true;
 
+    [Header("Upgrades")]
+    [SerializeField] private UpgradeManager upgradeManager;
+
     public event Action<EnemySpawnData> OnEnemySpawned;
     public event Action<int> OnWaveCompleted;
 
@@ -80,6 +83,7 @@ public class WaveSpawner : MonoBehaviour
     private WaveProgressionCoordinator progressionCoordinator;
     private WaveStartupCoordinator startupCoordinator;
     private PlayerHealth playerHealth;
+    private AudioClip lastWaveMusicClip;
     private bool playerWasKilled;
     private int activeWaveNumber;
 
@@ -344,6 +348,18 @@ public class WaveSpawner : MonoBehaviour
                 FindFirstObjectByType<MainMenuMusicPlayer>();
         }
 
+        if (upgradeManager == null)
+        {
+            upgradeManager = GetComponentInChildren<UpgradeManager>(true) ??
+                GetComponentInParent<UpgradeManager>() ??
+                FindFirstObjectByType<UpgradeManager>(FindObjectsInactive.Include);
+        }
+
+        if (upgradeManager == null)
+        {
+            upgradeManager = gameObject.AddComponent<UpgradeManager>();
+        }
+
         loadingPanel = UILoading.ResolveActiveInstance() ?? loadingPanel;
 
         if (loadingPanel == null)
@@ -477,7 +493,8 @@ public class WaveSpawner : MonoBehaviour
             spawnFeedback,
             musicPlayer,
             roundMusicVolume,
-            activeTargetsPerWave
+            activeTargetsPerWave,
+            HandleBeforeMusicChange
         );
     }
 
@@ -539,7 +556,24 @@ public class WaveSpawner : MonoBehaviour
 
     private void HandleEnemySpawnedEvent(EnemySpawnData spawnData)
     {
+        EnemyDifficultyScaler.Instance?.ApplyToEnemy(spawnData.EnemyInstance);
         OnEnemySpawned?.Invoke(spawnData);
+    }
+
+    private IEnumerator HandleBeforeMusicChange(AudioClip nextClip, int waveNumber)
+    {
+        bool musicWillChange = nextClip != null && nextClip != lastWaveMusicClip;
+        bool canOfferUpgrade = waveNumber > 1 && musicWillChange && upgradeManager != null;
+
+        if (canOfferUpgrade)
+        {
+            yield return upgradeManager.ShowUpgradeSelection();
+        }
+
+        if (musicWillChange)
+        {
+            lastWaveMusicClip = nextClip;
+        }
     }
 
     private void RegisterSpawnedEnemyHealth(EnemyHealth enemyHealth)

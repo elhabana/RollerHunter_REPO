@@ -15,6 +15,8 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public event Action OnDamaged;
     public event Action<EnemyHealth> OnEnemyDied;
 
+    private float appliedDifficultyHealthMultiplier = 1f;
+
     private void Awake()
     {
         ApplyConfigIfAssigned();
@@ -39,6 +41,26 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         {
             Die();
         }
+    }
+
+    public void ApplyMaxHealthMultiplier(float multiplier)
+    {
+        if (multiplier <= 0f)
+            return;
+
+        maxHealth *= multiplier;
+        CurrentHealth = Mathf.Min(CurrentHealth, maxHealth);
+        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+    }
+
+    public void ApplyDifficultyHealthMultiplier(float totalMultiplier)
+    {
+        if (totalMultiplier <= 0f)
+            return;
+
+        float ratio = totalMultiplier / Mathf.Max(0.001f, appliedDifficultyHealthMultiplier);
+        appliedDifficultyHealthMultiplier = totalMultiplier;
+        ApplyMaxHealthMultiplier(ratio);
     }
 
     private void Die()

@@ -10,6 +10,8 @@ public class EnemyMeleeAttack : MonoBehaviour
     private PlayerHealth currentPlayerTarget;
     private DefendableBuilding currentBuildingTarget;
     private float nextAttackTime;
+    private float appliedDifficultyDamageMultiplier = 1f;
+    private float appliedDifficultyAttackCooldownMultiplier = 1f;
 
     private void Awake()
     {
@@ -31,6 +33,23 @@ public class EnemyMeleeAttack : MonoBehaviour
 
         nextAttackTime = Time.time + attackRate;
         target.TakeDamage(damage);
+    }
+
+    public void ApplyDifficultyMultipliers(float damageMultiplier, float attackCooldownMultiplier)
+    {
+        if (damageMultiplier > 0f)
+        {
+            float damageRatio = damageMultiplier / Mathf.Max(0.001f, appliedDifficultyDamageMultiplier);
+            appliedDifficultyDamageMultiplier = damageMultiplier;
+            damage *= damageRatio;
+        }
+
+        if (attackCooldownMultiplier > 0f)
+        {
+            float cooldownRatio = attackCooldownMultiplier / Mathf.Max(0.001f, appliedDifficultyAttackCooldownMultiplier);
+            appliedDifficultyAttackCooldownMultiplier = attackCooldownMultiplier;
+            attackRate = Mathf.Max(0.05f, attackRate * cooldownRatio);
+        }
     }
 
     private void OnTriggerEnter(Collider other)

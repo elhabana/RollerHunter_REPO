@@ -83,6 +83,8 @@ public class EnemyChase : MonoBehaviour
     private Vector3 controlledIdleCenter;
     private NavMeshPath openSpacePath;
     private float nextOpenSpaceResolveTime;
+    private float baseAgentSpeed;
+    private float appliedDifficultySpeedMultiplier = 1f;
     private bool hasRequestedDestination;
     private bool hasResolvedOpenSpaceDestination;
     private bool hasSupportPosition;
@@ -114,6 +116,7 @@ public class EnemyChase : MonoBehaviour
         {
             agent.updatePosition = true;
             agent.updateRotation = false;
+            baseAgentSpeed = agent.speed;
         }
 
         openSpacePath = new NavMeshPath();
@@ -161,6 +164,20 @@ public class EnemyChase : MonoBehaviour
 
             results.Add(enemyChase);
         }
+    }
+
+    public void ApplySpeedMultiplier(float multiplier)
+    {
+        if (multiplier <= 0f || agent == null)
+            return;
+
+        if (baseAgentSpeed <= 0f)
+        {
+            baseAgentSpeed = agent.speed;
+        }
+
+        appliedDifficultySpeedMultiplier = multiplier;
+        agent.speed = baseAgentSpeed * appliedDifficultySpeedMultiplier;
     }
 
     private void OnValidate()

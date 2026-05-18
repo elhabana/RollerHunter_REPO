@@ -505,6 +505,31 @@ public class WeaponShooter : MonoBehaviour
         return ApplyDamageToTargetRoot(shotData.TargetRoot);
     }
 
+    public void ApplyDamageMultiplier(float multiplier)
+    {
+        if (multiplier <= 0f)
+            return;
+
+        damage *= multiplier;
+    }
+
+    public void ApplyFireRateMultiplier(float multiplier)
+    {
+        if (multiplier <= 0f)
+            return;
+
+        fireRate = Mathf.Max(0.03f, fireRate * multiplier);
+    }
+
+    public void ApplyAutoAimRangeMultiplier(float multiplier)
+    {
+        if (multiplier <= 0f)
+            return;
+
+        autoAimRadius *= multiplier;
+        autoAimMaxDistance *= multiplier;
+    }
+
     private Vector3 ResolveShotOrigin()
     {
         return firePoint != null ? firePoint.position : transform.position;

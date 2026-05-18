@@ -12,6 +12,7 @@ public sealed class WaveExecutionCoordinator
     private readonly MainMenuMusicPlayer musicPlayer;
     private readonly float roundMusicVolume;
     private readonly int activeTargetsPerWave;
+    private readonly Func<AudioClip, int, IEnumerator> beforeMusicChange;
 
     public WaveExecutionCoordinator(
         SpawnPoint[] spawnPoints,
@@ -20,7 +21,8 @@ public sealed class WaveExecutionCoordinator
         EnemySpawnFeedback spawnFeedback,
         MainMenuMusicPlayer musicPlayer,
         float roundMusicVolume,
-        int activeTargetsPerWave)
+        int activeTargetsPerWave,
+        Func<AudioClip, int, IEnumerator> beforeMusicChange)
     {
         this.spawnPoints = spawnPoints;
         this.timeBetweenWaves = timeBetweenWaves;
@@ -29,6 +31,7 @@ public sealed class WaveExecutionCoordinator
         this.musicPlayer = musicPlayer;
         this.roundMusicVolume = roundMusicVolume;
         this.activeTargetsPerWave = Mathf.Max(1, activeTargetsPerWave);
+        this.beforeMusicChange = beforeMusicChange;
     }
 
     public bool IsWaveRunning { get; private set; }
@@ -97,6 +100,11 @@ public sealed class WaveExecutionCoordinator
 
         if (musicPlayer != null && wave.musicClip != null)
         {
+            if (beforeMusicChange != null)
+            {
+                yield return beforeMusicChange(wave.musicClip, waveNumber);
+            }
+
             musicPlayer.FadeToClip(wave.musicClip, roundMusicVolume);
         }
 

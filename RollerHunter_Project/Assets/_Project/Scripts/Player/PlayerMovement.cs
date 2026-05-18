@@ -184,6 +184,14 @@ public class PlayerMovement : MonoBehaviour
         rb.AddForce(planarImpulse, ForceMode.Impulse);
     }
 
+    public void ApplyMoveSpeedMultiplier(float multiplier)
+    {
+        if (multiplier <= 0f)
+            return;
+
+        moveSpeed *= multiplier;
+    }
+
     private void HandleRotation()
     {
         if (isAimRotationOverriding)
