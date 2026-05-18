@@ -61,6 +61,7 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private float alertedEnemyChaseDuration = 6f;
 
     public Camera PlayerCamera => playerCamera;
+    public bool IsAiming => isAiming;
     public bool HasAutoAimTarget => isAiming && currentAimTarget != null && IsTargetStillValid(currentAimTarget);
     public Vector3 CurrentAutoAimPoint => HasAutoAimTarget ? GetAimPoint(currentAimTarget) : Vector3.zero;
 
@@ -128,6 +129,32 @@ public class WeaponShooter : MonoBehaviour
 
         nextFireTime = Time.time + fireRate;
         Shoot();
+    }
+
+    public bool TryGetCurrentAimPoint(out Vector3 aimPoint)
+    {
+        if (HasAutoAimTarget)
+        {
+            aimPoint = CurrentAutoAimPoint;
+            return true;
+        }
+
+        if (playerCamera == null)
+        {
+            aimPoint = Vector3.zero;
+            return false;
+        }
+
+        Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+
+        if (Physics.Raycast(ray, out RaycastHit hit, shootDistance, hitLayers, QueryTriggerInteraction.Ignore))
+        {
+            aimPoint = hit.point;
+            return true;
+        }
+
+        aimPoint = ray.origin + ray.direction * shootDistance;
+        return true;
     }
 
     private void Shoot()
