@@ -130,7 +130,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
         if (gameOverMenuController == null)
         {
-            gameOverMenuController = FindFirstObjectByType<GameOverMenuController>(FindObjectsInactive.Include);
+            gameOverMenuController = GameplayReferenceCache.FindFirst<GameOverMenuController>();
         }
 
         if (gameOverMenuController != null)

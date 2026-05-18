@@ -151,11 +151,20 @@ public sealed class WaveExecutionCoordinator
                 }
             }
 
-            GameObject enemyObject = UnityEngine.Object.Instantiate(
+            GameObject enemyObject = RuntimePrefabPool.Spawn(
                 wave.enemyPrefab,
                 spawnPosition,
                 spawnRotation
             );
+
+            if (enemyObject == null)
+            {
+                Debug.LogWarning("No se pudo crear el enemigo de la wave '" + wave.waveName + "'.");
+                PendingSpawnsInCurrentWave--;
+                enemyIndex++;
+                yield return new WaitForSeconds(wave.timeBetweenSpawns);
+                continue;
+            }
 
             EnemyChase enemyChase = enemyObject.GetComponentInChildren<EnemyChase>();
 

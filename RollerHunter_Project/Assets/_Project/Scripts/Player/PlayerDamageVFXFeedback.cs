@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class PlayerDamageVFXFeedback : MonoBehaviour
@@ -34,7 +35,16 @@ public class PlayerDamageVFXFeedback : MonoBehaviour
             audioSource = GetComponent<AudioSource>();
         }
 
-        WarmupVfxPool();
+    }
+
+    public IEnumerator WarmupAsync(int count = 1, int budgetPerFrame = 1)
+    {
+        yield return RuntimeAudioPreloader.LoadAsync(damageClip);
+
+        if (damageVfxPrefab != null)
+        {
+            yield return RuntimeVfxUtility.WarmupAsync(damageVfxPrefab, count, budgetPerFrame);
+        }
     }
 
     private void OnEnable()
@@ -71,8 +81,8 @@ public class PlayerDamageVFXFeedback : MonoBehaviour
         instanceTransform.SetParent(vfxAnchor, true);
         instanceTransform.localPosition = localOffset + localSideOffset;
         instanceTransform.rotation = spawnRotation;
-        RestartOneShotParticles(instance);
-        ScheduleRelease(instance, damageVfxLifetime);
+        RuntimeVfxUtility.RestartParticles(instance);
+        RuntimeVfxUtility.ReleaseOrDestroy(instance, damageVfxLifetime);
 
         PlayDamageClip(spawnPosition);
     }
@@ -91,46 +101,4 @@ public class PlayerDamageVFXFeedback : MonoBehaviour
         AudioSource.PlayClipAtPoint(damageClip, position, damageVolume);
     }
 
-    private void ScheduleRelease(GameObject instance, float lifetime)
-    {
-        if (instance == null)
-            return;
-
-        PooledInstance pooledInstance = instance.GetComponent<PooledInstance>();
-
-        if (pooledInstance != null)
-        {
-            pooledInstance.ScheduleRelease(lifetime);
-            return;
-        }
-
-        if (lifetime > 0f)
-        {
-            Destroy(instance, lifetime);
-        }
-    }
-
-    private void WarmupVfxPool()
-    {
-        if (damageVfxPrefab == null)
-            return;
-
-        RuntimePrefabPool.Warmup(damageVfxPrefab);
-    }
-
-    private void RestartOneShotParticles(GameObject instance)
-    {
-        if (instance == null)
-            return;
-
-        ParticleSystem[] particleSystems = instance.GetComponentsInChildren<ParticleSystem>(true);
-
-        for (int i = 0; i < particleSystems.Length; i++)
-        {
-            ParticleSystem particleSystem = particleSystems[i];
-            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            particleSystem.Clear(true);
-            particleSystem.Play(true);
-        }
-    }
 }

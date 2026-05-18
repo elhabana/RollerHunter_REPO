@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class EnemyMeleeAttack : MonoBehaviour
@@ -5,13 +6,16 @@ public class EnemyMeleeAttack : MonoBehaviour
     [Header("Attack")]
     [SerializeField] private float damage = 18f;
     [SerializeField] private float attackRate = 1f;
+    [SerializeField] private float damageDelay = 0.35f;
     [SerializeField] private EnemyChase enemyChase;
+    [SerializeField] private EnemyAnimationController animationController;
 
     private PlayerHealth currentPlayerTarget;
     private DefendableBuilding currentBuildingTarget;
     private float nextAttackTime;
     private float appliedDifficultyDamageMultiplier = 1f;
     private float appliedDifficultyAttackCooldownMultiplier = 1f;
+    private Coroutine pendingAttack;
 
     private void Awake()
     {
@@ -19,6 +23,20 @@ public class EnemyMeleeAttack : MonoBehaviour
         {
             enemyChase = GetComponentInParent<EnemyChase>();
         }
+
+        if (animationController == null)
+        {
+            animationController = GetComponentInParent<EnemyAnimationController>();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (pendingAttack == null)
+            return;
+
+        StopCoroutine(pendingAttack);
+        pendingAttack = null;
     }
 
     private void Update()
@@ -31,8 +49,20 @@ public class EnemyMeleeAttack : MonoBehaviour
         if (Time.time < nextAttackTime)
             return;
 
-        nextAttackTime = Time.time + attackRate;
-        target.TakeDamage(damage);
+        if (animationController != null && !animationController.PlayAttack())
+            return;
+
+        float animationLockedAttackRate = animationController != null
+            ? Mathf.Max(attackRate, animationController.AttackLockDuration)
+            : attackRate;
+        nextAttackTime = Time.time + animationLockedAttackRate;
+
+        if (pendingAttack != null)
+        {
+            StopCoroutine(pendingAttack);
+        }
+
+        pendingAttack = StartCoroutine(ApplyDamageAfterDelay(target));
     }
 
     public void ApplyDifficultyMultipliers(float damageMultiplier, float attackCooldownMultiplier)
@@ -116,5 +146,20 @@ public class EnemyMeleeAttack : MonoBehaviour
         }
 
         return null;
+    }
+
+    private IEnumerator ApplyDamageAfterDelay(IDamageable target)
+    {
+        if (damageDelay > 0f)
+        {
+            yield return new WaitForSeconds(damageDelay);
+        }
+
+        pendingAttack = null;
+
+        if (target == null || ResolveCurrentTarget() != target)
+            yield break;
+
+        target.TakeDamage(damage);
     }
 }

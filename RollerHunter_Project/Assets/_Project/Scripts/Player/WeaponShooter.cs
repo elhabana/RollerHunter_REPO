@@ -50,6 +50,7 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private float autoAimDistanceWeight = 1f;
     [SerializeField] private float autoAimLowHealthWeight = 0.45f;
     [SerializeField] private float autoAimScreenCenterWeight = 0.15f;
+    [SerializeField] [Min(0.01f)] private float autoAimRefreshInterval = 0.05f;
     [SerializeField] private LayerMask enemyLayers;
     [SerializeField] private bool requireAutoAimLineOfSight = true;
     [SerializeField] private LayerMask autoAimLineOfSightLayers;
@@ -70,10 +71,14 @@ public class WeaponShooter : MonoBehaviour
     public event Action<ShotFeedbackData> OnShotMiss;
 
     private float nextFireTime;
+    private float nextAutoAimRefreshTime;
     private bool isAiming;
     private Transform currentAimTarget;
     private readonly Collider[] autoAimHitsBuffer = new Collider[32];
     private readonly Dictionary<Transform, Transform> aimPointCache = new Dictionary<Transform, Transform>();
+    private readonly Dictionary<Transform, Transform> visualRootCache = new Dictionary<Transform, Transform>();
+    private readonly Dictionary<Transform, Renderer[]> visualRenderersCache = new Dictionary<Transform, Renderer[]>();
+    private readonly HashSet<Transform> evaluatedTargets = new HashSet<Transform>();
     private readonly List<EnemyChase> nearbyEnemyChasesBuffer = new List<EnemyChase>(32);
 
     private void Awake()
@@ -99,6 +104,7 @@ public class WeaponShooter : MonoBehaviour
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
+        autoAimRefreshInterval = Mathf.Max(0.01f, autoAimRefreshInterval);
     }
 
     private void Update()
@@ -118,6 +124,7 @@ public class WeaponShooter : MonoBehaviour
         if (!isAiming)
         {
             currentAimTarget = null;
+            nextAutoAimRefreshTime = 0f;
             ClearCameraAutoAim();
         }
     }
@@ -254,17 +261,40 @@ public class WeaponShooter : MonoBehaviour
         if (!isAiming || playerCamera == null || playerMovement == null)
         {
             currentAimTarget = null;
+            nextAutoAimRefreshTime = 0f;
             ClearCameraAutoAim();
             return;
         }
 
-        currentAimTarget = FindBestAimTarget();
+        bool refreshedThisFrame = false;
+
+        if (Time.time >= nextAutoAimRefreshTime)
+        {
+            nextAutoAimRefreshTime = Time.time + autoAimRefreshInterval;
+            currentAimTarget = FindBestAimTarget();
+            refreshedThisFrame = true;
+        }
 
         if (currentAimTarget == null)
         {
             ClearCameraAutoAim();
             return;
         }
+
+        if (refreshedThisFrame && !IsTargetStillValid(currentAimTarget))
+        {
+            currentAimTarget = null;
+            ClearCameraAutoAim();
+            return;
+        }
+
+        UpdateCurrentAimGuidance();
+    }
+
+    private void UpdateCurrentAimGuidance()
+    {
+        if (currentAimTarget == null || playerCamera == null || playerMovement == null)
+            return;
 
         Vector3 aimPoint = GetAimPoint(currentAimTarget);
         float distanceToAimPoint = Vector3.Distance(playerCamera.transform.position, aimPoint);
@@ -300,7 +330,7 @@ public class WeaponShooter : MonoBehaviour
             QueryTriggerInteraction.Ignore
         );
 
-        HashSet<Transform> evaluatedTargets = new HashSet<Transform>();
+        evaluatedTargets.Clear();
         Transform bestTarget = null;
         float bestScore = float.MaxValue;
         Vector2 viewportCenter = new Vector2(0.5f, 0.5f);
@@ -461,7 +491,80 @@ public class WeaponShooter : MonoBehaviour
             return child.position;
         }
 
+        if (TryGetVisualAimPoint(target, out Vector3 visualAimPoint))
+        {
+            return visualAimPoint;
+        }
+
         return target.position;
+    }
+
+    private bool TryGetVisualAimPoint(Transform target, out Vector3 aimPoint)
+    {
+        aimPoint = Vector3.zero;
+
+        if (target == null)
+            return false;
+
+        Renderer[] renderers = GetVisualRenderers(target);
+        Bounds combinedBounds = default;
+        bool hasBounds = false;
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer candidate = renderers[i];
+
+            if (candidate == null || !candidate.enabled)
+                continue;
+
+            if (!hasBounds)
+            {
+                combinedBounds = candidate.bounds;
+                hasBounds = true;
+                continue;
+            }
+
+            combinedBounds.Encapsulate(candidate.bounds);
+        }
+
+        if (!hasBounds)
+            return false;
+
+        aimPoint = combinedBounds.center + Vector3.up * 0.25f;
+        return true;
+    }
+
+    private Renderer[] GetVisualRenderers(Transform target)
+    {
+        if (visualRenderersCache.TryGetValue(target, out Renderer[] cachedRenderers))
+        {
+            return cachedRenderers;
+        }
+
+        Transform visualRoot = FindVisualRoot(target);
+        Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>(false);
+        visualRenderersCache[target] = renderers;
+        return renderers;
+    }
+
+    private Transform FindVisualRoot(Transform target)
+    {
+        if (visualRootCache.TryGetValue(target, out Transform cachedVisualRoot) && cachedVisualRoot != null)
+        {
+            return cachedVisualRoot;
+        }
+
+        foreach (Transform child in target.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name.Equals("Model", System.StringComparison.OrdinalIgnoreCase))
+            {
+                visualRootCache[target] = child;
+                return child;
+            }
+        }
+
+        visualRootCache[target] = target;
+        return target;
     }
 
     private Transform ResolveTargetRoot(Collider sourceCollider)

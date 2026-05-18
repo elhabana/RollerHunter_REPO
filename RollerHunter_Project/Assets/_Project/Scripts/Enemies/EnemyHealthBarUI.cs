@@ -25,6 +25,7 @@ public class EnemyHealthBarUI : MonoBehaviour
     private Vector3 initialFillLocalPosition;
     private float visibleUntilTime;
     private bool hasTakenDamage;
+    private bool isBarVisible;
     private MaterialPropertyBlock fillPropertyBlock;
     private float nextCameraRefreshTime;
 
@@ -74,6 +75,9 @@ public class EnemyHealthBarUI : MonoBehaviour
     private void LateUpdate()
     {
         if (barRoot == null)
+            return;
+
+        if (!isBarVisible)
             return;
 
         RefreshTargetCamera();
@@ -142,6 +146,7 @@ public class EnemyHealthBarUI : MonoBehaviour
         if (barRoot == null)
             return;
 
+        isBarVisible = isVisible;
         barRoot.gameObject.SetActive(isVisible);
     }
 
@@ -180,7 +185,7 @@ public class EnemyHealthBarUI : MonoBehaviour
         {
             targetCameraController = GetComponent<CameraController>() ??
                 GetComponentInParent<CameraController>() ??
-                FindFirstObjectByType<CameraController>();
+                GameplayReferenceCache.GetCameraController();
         }
 
         if (targetCameraController != null)
@@ -194,21 +199,10 @@ public class EnemyHealthBarUI : MonoBehaviour
             }
         }
 
-        if (Camera.main != null && Camera.main.isActiveAndEnabled)
+        Camera cachedCamera = GameplayReferenceCache.GetActiveCamera();
+        if (cachedCamera != null && cachedCamera.isActiveAndEnabled)
         {
-            targetCamera = Camera.main;
-            return;
-        }
-
-        Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-
-        for (int i = 0; i < cameras.Length; i++)
-        {
-            if (cameras[i] != null && cameras[i].isActiveAndEnabled)
-            {
-                targetCamera = cameras[i];
-                return;
-            }
+            targetCamera = cachedCamera;
         }
     }
 

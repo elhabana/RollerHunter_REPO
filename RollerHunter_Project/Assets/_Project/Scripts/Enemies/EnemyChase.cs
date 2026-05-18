@@ -484,7 +484,7 @@ public class EnemyChase : MonoBehaviour
             return;
 
         nextUpdateTime = Time.time + updateRate;
-        RequestDestination(target.position, false);
+        RequestDestination(target.position, false, false);
     }
 
     private void UpdateBuildingChase(Transform target)
@@ -671,6 +671,11 @@ public class EnemyChase : MonoBehaviour
 
     private void RequestDestination(Vector3 destination, bool force)
     {
+        RequestDestination(destination, force, true);
+    }
+
+    private void RequestDestination(Vector3 destination, bool force, bool resolveOpenSpace)
+    {
         Vector3 requestedDestination = destination;
 
         if (!force && hasRequestedDestination)
@@ -681,7 +686,15 @@ public class EnemyChase : MonoBehaviour
                 return;
         }
 
-        destination = ResolveOpenSpaceDestination(destination, force);
+        if (resolveOpenSpace)
+        {
+            destination = ResolveOpenSpaceDestination(destination, force);
+        }
+        else
+        {
+            hasResolvedOpenSpaceDestination = false;
+        }
+
         agent.SetDestination(destination);
         lastRawDestination = requestedDestination;
         lastRequestedDestination = destination;

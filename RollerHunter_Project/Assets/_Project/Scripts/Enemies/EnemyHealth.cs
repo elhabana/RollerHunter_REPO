@@ -1,10 +1,12 @@
 using System;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class EnemyHealth : MonoBehaviour, IDamageable
 {
     [Header("Health")]
     [SerializeField] private float maxHealth = 30f;
+    [SerializeField] private float deathDestroyDelay = 4.8f;
     [SerializeField] private EnemyConfig enemyConfig;
 
     public float CurrentHealth { get; private set; }
@@ -74,7 +76,8 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
         if (owningEnemyObject != null)
         {
-            Destroy(owningEnemyObject);
+            DisableGameplayBeforeDestroy(owningEnemyObject);
+            Destroy(owningEnemyObject, deathDestroyDelay);
         }
     }
 
@@ -105,5 +108,38 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
         Transform currentRoot = transform.root;
         return currentRoot != null ? currentRoot.gameObject : gameObject;
+    }
+
+    private void DisableGameplayBeforeDestroy(GameObject owningEnemyObject)
+    {
+        EnemyChase[] chases = owningEnemyObject.GetComponentsInChildren<EnemyChase>();
+        for (int i = 0; i < chases.Length; i++)
+        {
+            chases[i].enabled = false;
+        }
+
+        EnemyMeleeAttack[] attacks = owningEnemyObject.GetComponentsInChildren<EnemyMeleeAttack>();
+        for (int i = 0; i < attacks.Length; i++)
+        {
+            attacks[i].enabled = false;
+        }
+
+        EnemyDetection[] detections = owningEnemyObject.GetComponentsInChildren<EnemyDetection>();
+        for (int i = 0; i < detections.Length; i++)
+        {
+            detections[i].enabled = false;
+        }
+
+        NavMeshAgent[] agents = owningEnemyObject.GetComponentsInChildren<NavMeshAgent>();
+        for (int i = 0; i < agents.Length; i++)
+        {
+            agents[i].enabled = false;
+        }
+
+        Collider[] colliders = owningEnemyObject.GetComponentsInChildren<Collider>();
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            colliders[i].enabled = false;
+        }
     }
 }

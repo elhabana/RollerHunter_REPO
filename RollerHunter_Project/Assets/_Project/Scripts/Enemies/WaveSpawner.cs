@@ -69,6 +69,13 @@ public class WaveSpawner : MonoBehaviour
     [SerializeField] private bool preloadWaveMusicOnStart = true;
     [SerializeField] private bool warmupWaveAssetsInBackground = true;
 
+    [Header("Preloading")]
+    [SerializeField] [Min(0)] private int enemyPoolWarmupCount = 24;
+    [SerializeField] [Min(0)] private int gameplayVfxWarmupCount = 8;
+    [SerializeField] [Min(1)] private int preloadBudgetPerFrame = 1;
+    [SerializeField] private PlayerShootFeedback[] playerShootFeedbacks;
+    [SerializeField] private PlayerDamageVFXFeedback[] playerDamageFeedbacks;
+
     [Header("Upgrades")]
     [SerializeField] private UpgradeManager upgradeManager;
 
@@ -86,11 +93,13 @@ public class WaveSpawner : MonoBehaviour
     private AudioClip lastWaveMusicClip;
     private bool playerWasKilled;
     private int activeWaveNumber;
+    private readonly List<EnemyChase> formationChasesBuffer = new List<EnemyChase>(64);
 
     private void Awake()
     {
         ApplyConfigIfAssigned();
         NormalizeDefenseObjectiveSettings();
+        NormalizePreloadSettings();
         ResolveSceneReferences();
         SubscribeToPlayerDeath();
         RebuildEnemyRoster();
@@ -235,6 +244,7 @@ public class WaveSpawner : MonoBehaviour
             else
             {
                 enemyRoster?.SendAliveEnemiesToControlledIdle(formationPlanner, destroyedBuilding);
+                enemyRoster?.PlayVictoryFlexForAliveEnemies();
             }
 
             if (activeWaveCoroutine != null)
@@ -286,14 +296,15 @@ public class WaveSpawner : MonoBehaviour
         if (formationPlanner == null || objectiveDirector == null || enemyRoster == null)
             return;
 
-        List<EnemyChase> chases = new List<EnemyChase>(enemyRoster.AliveEnemyChases);
-        formationPlanner.AssignFormation(chases, objectiveDirector.ActiveTargetBuildings);
+        enemyRoster.CopyAliveEnemyChasesTo(formationChasesBuffer);
+        formationPlanner.AssignFormation(formationChasesBuffer, objectiveDirector.ActiveTargetBuildings);
     }
 
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
         NormalizeDefenseObjectiveSettings();
+        NormalizePreloadSettings();
         EnsureDefendableBuildingsFromConfig();
         RebuildEnemyRoster();
         RebuildStaticCoordinators();
@@ -306,21 +317,21 @@ public class WaveSpawner : MonoBehaviour
         {
             buildingObjectiveUI = GetComponentInChildren<UIBuildingObjective>(true) ??
                 GetComponentInParent<UIBuildingObjective>() ??
-                FindFirstObjectByType<UIBuildingObjective>(FindObjectsInactive.Include);
+                GameplayReferenceCache.FindFirst<UIBuildingObjective>();
         }
 
         if (gameOverMenuController == null)
         {
             gameOverMenuController = GetComponentInChildren<GameOverMenuController>(true) ??
                 GetComponentInParent<GameOverMenuController>() ??
-                FindFirstObjectByType<GameOverMenuController>(FindObjectsInactive.Include);
+                GameplayReferenceCache.FindFirst<GameOverMenuController>();
         }
 
         if (playerHealth == null)
         {
             playerHealth = GetComponentInChildren<PlayerHealth>(true) ??
                 GetComponentInParent<PlayerHealth>() ??
-                FindFirstObjectByType<PlayerHealth>(FindObjectsInactive.Include);
+                GameplayReferenceCache.GetPlayerHealth();
         }
 
         if (defendableBuildings == null || defendableBuildings.Length == 0)
@@ -345,14 +356,14 @@ public class WaveSpawner : MonoBehaviour
         {
             musicPlayer = GetComponentInChildren<MainMenuMusicPlayer>(true) ??
                 GetComponentInParent<MainMenuMusicPlayer>() ??
-                FindFirstObjectByType<MainMenuMusicPlayer>();
+                GameplayReferenceCache.GetMusicPlayer();
         }
 
         if (upgradeManager == null)
         {
             upgradeManager = GetComponentInChildren<UpgradeManager>(true) ??
                 GetComponentInParent<UpgradeManager>() ??
-                FindFirstObjectByType<UpgradeManager>(FindObjectsInactive.Include);
+                GameplayReferenceCache.FindFirst<UpgradeManager>();
         }
 
         if (upgradeManager == null)
@@ -360,13 +371,23 @@ public class WaveSpawner : MonoBehaviour
             upgradeManager = gameObject.AddComponent<UpgradeManager>();
         }
 
-        loadingPanel = UILoading.ResolveActiveInstance() ?? loadingPanel;
+        if (playerShootFeedbacks == null || playerShootFeedbacks.Length == 0)
+        {
+            playerShootFeedbacks = FindObjectsByType<PlayerShootFeedback>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        }
+
+        if (playerDamageFeedbacks == null || playerDamageFeedbacks.Length == 0)
+        {
+            playerDamageFeedbacks = FindObjectsByType<PlayerDamageVFXFeedback>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        }
+
+        loadingPanel = GameplayReferenceCache.GetLoadingPanel() ?? loadingPanel;
 
         if (loadingPanel == null)
         {
             loadingPanel = GetComponentInChildren<UILoading>(true) ??
                 GetComponentInParent<UILoading>() ??
-                FindFirstObjectByType<UILoading>(FindObjectsInactive.Include);
+                GameplayReferenceCache.FindFirst<UILoading>();
         }
     }
 
@@ -376,6 +397,13 @@ public class WaveSpawner : MonoBehaviour
         {
             defendableBuildings = WaveConfigMapper.BuildUniqueBuildingsFromConfig(waveSetConfig);
         }
+    }
+
+    private void NormalizePreloadSettings()
+    {
+        enemyPoolWarmupCount = Mathf.Max(0, enemyPoolWarmupCount);
+        gameplayVfxWarmupCount = Mathf.Max(0, gameplayVfxWarmupCount);
+        preloadBudgetPerFrame = Mathf.Max(1, preloadBudgetPerFrame);
     }
 
     private void NormalizeDefenseObjectiveSettings()
@@ -539,11 +567,16 @@ public class WaveSpawner : MonoBehaviour
         startupCoordinator = new WaveStartupCoordinator(
             enemyPrefab,
             waveMusicClips,
-            spawnPoints,
             spawnFeedback,
             loadingPanel,
+            playerShootFeedbacks,
+            playerDamageFeedbacks,
+            defendableBuildings,
             preloadWaveMusicOnStart,
             warmupWaveAssetsInBackground,
+            enemyPoolWarmupCount,
+            gameplayVfxWarmupCount,
+            preloadBudgetPerFrame,
             TransitionSceneLoadShare,
             WarmupCompletionTarget
         );

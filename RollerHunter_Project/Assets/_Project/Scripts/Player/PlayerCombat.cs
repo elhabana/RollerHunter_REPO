@@ -36,7 +36,7 @@ public class PlayerCombat : MonoBehaviour
 
         if (currentWeapon != null)
         {
-            currentCamera = currentWeapon.PlayerCamera != null ? currentWeapon.PlayerCamera : Camera.main;
+            currentCamera = currentWeapon.PlayerCamera != null ? currentWeapon.PlayerCamera : GameplayReferenceCache.GetActiveCamera();
         }
     }
 

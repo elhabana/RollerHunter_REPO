@@ -54,12 +54,12 @@ public class ScoreGameplayBinder : MonoBehaviour
     {
         if (scoreManager == null)
         {
-            scoreManager = ScoreManager.instance ?? FindFirstObjectByType<ScoreManager>(FindObjectsInactive.Include);
+            scoreManager = GameplayReferenceCache.GetScoreManager();
         }
 
         if (waveSpawner == null)
         {
-            waveSpawner = FindFirstObjectByType<WaveSpawner>(FindObjectsInactive.Include);
+            waveSpawner = GameplayReferenceCache.FindFirst<WaveSpawner>();
         }
 
         ResolveBuildings();

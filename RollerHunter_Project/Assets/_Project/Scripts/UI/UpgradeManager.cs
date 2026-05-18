@@ -269,27 +269,27 @@ public class UpgradeManager : MonoBehaviour
     {
         if (playerMovement == null)
         {
-            playerMovement = FindFirstObjectByType<PlayerMovement>(FindObjectsInactive.Include);
+            playerMovement = GameplayReferenceCache.FindFirst<PlayerMovement>();
         }
 
         if (playerDash == null)
         {
-            playerDash = FindFirstObjectByType<PlayerDash>(FindObjectsInactive.Include);
+            playerDash = GameplayReferenceCache.FindFirst<PlayerDash>();
         }
 
         if (weaponShooter == null)
         {
-            weaponShooter = FindFirstObjectByType<WeaponShooter>(FindObjectsInactive.Include);
+            weaponShooter = GameplayReferenceCache.FindFirst<WeaponShooter>();
         }
 
         if (playerHealth == null)
         {
-            playerHealth = FindFirstObjectByType<PlayerHealth>(FindObjectsInactive.Include);
+            playerHealth = GameplayReferenceCache.GetPlayerHealth();
         }
 
         if (enemyDifficultyScaler == null)
         {
-            enemyDifficultyScaler = EnemyDifficultyScaler.Instance ?? FindFirstObjectByType<EnemyDifficultyScaler>(FindObjectsInactive.Include);
+            enemyDifficultyScaler = EnemyDifficultyScaler.Instance ?? GameplayReferenceCache.FindFirst<EnemyDifficultyScaler>();
         }
 
         if (enemyDifficultyScaler == null)
@@ -299,52 +299,15 @@ public class UpgradeManager : MonoBehaviour
 
         if (upgradesCameraObject == null)
         {
-            upgradesCameraObject = FindSceneObjectByName("UpgradesCam");
+            upgradesCameraObject = GameplayReferenceCache.FindSceneObjectByName("UpgradesCam");
         }
 
         if (upgradesMenuRoot == null)
         {
-            upgradesMenuRoot = FindChildObjectByName(upgradesCameraObject, "Upgrades") ??
-                FindSceneObjectByName("Upgrades") ??
-                FindSceneObjectByName("UpgradesMenu");
+            upgradesMenuRoot = GameplayReferenceCache.FindChildObjectByName(upgradesCameraObject, "Upgrades") ??
+                GameplayReferenceCache.FindSceneObjectByName("Upgrades") ??
+                GameplayReferenceCache.FindSceneObjectByName("UpgradesMenu");
         }
-    }
-
-    private GameObject FindSceneObjectByName(string objectName)
-    {
-        Transform[] transforms = FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-
-        for (int i = 0; i < transforms.Length; i++)
-        {
-            Transform candidate = transforms[i];
-
-            if (candidate != null && candidate.name == objectName)
-            {
-                return candidate.gameObject;
-            }
-        }
-
-        return null;
-    }
-
-    private GameObject FindChildObjectByName(GameObject root, string objectName)
-    {
-        if (root == null)
-            return null;
-
-        Transform[] transforms = root.GetComponentsInChildren<Transform>(true);
-
-        for (int i = 0; i < transforms.Length; i++)
-        {
-            Transform candidate = transforms[i];
-
-            if (candidate != null && candidate.name == objectName)
-            {
-                return candidate.gameObject;
-            }
-        }
-
-        return null;
     }
 
     private void EnsureMenu()

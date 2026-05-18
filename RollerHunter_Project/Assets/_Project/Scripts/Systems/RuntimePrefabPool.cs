@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -36,6 +38,22 @@ public class RuntimePrefabPool : MonoBehaviour
         Instance.WarmupInternal(prefab, count);
     }
 
+    public static IEnumerator WarmupAsync(GameObject prefab, int count = 1, int budgetPerFrame = 1, Action<int, int> onProgress = null)
+    {
+        if (prefab == null || count <= 0)
+        {
+            onProgress?.Invoke(0, Mathf.Max(0, count));
+            yield break;
+        }
+
+        yield return Instance.WarmupInternalAsync(prefab, count, budgetPerFrame, onProgress);
+    }
+
+    public static int GetAvailableCount(GameObject prefab)
+    {
+        return prefab == null ? 0 : Instance.GetAvailableCountInternal(prefab);
+    }
+
     public void Release(PooledInstance pooledInstance)
     {
         if (pooledInstance == null || pooledInstance.SourcePrefab == null)
@@ -44,6 +62,7 @@ public class RuntimePrefabPool : MonoBehaviour
         GameObject prefab = pooledInstance.SourcePrefab;
         Queue<PooledInstance> pool = GetOrCreatePool(prefab);
 
+        RuntimeVfxUtility.PrepareForPool(pooledInstance.gameObject);
         pooledInstance.transform.SetParent(GetOrCreatePoolRoot(prefab), false);
         pooledInstance.gameObject.SetActive(false);
         pool.Enqueue(pooledInstance);
@@ -86,19 +105,58 @@ public class RuntimePrefabPool : MonoBehaviour
 
         while (pool.Count < count)
         {
-            GameObject instanceObject = Instantiate(prefab, Vector3.zero, Quaternion.identity);
-            PooledInstance pooledInstance = instanceObject.GetComponent<PooledInstance>();
+            pool.Enqueue(CreatePooledInstance(prefab));
+        }
+    }
 
-            if (pooledInstance == null)
+    private IEnumerator WarmupInternalAsync(GameObject prefab, int count, int budgetPerFrame, Action<int, int> onProgress)
+    {
+        Queue<PooledInstance> pool = GetOrCreatePool(prefab);
+        int targetCount = Mathf.Max(0, count);
+        int frameBudget = Mathf.Max(1, budgetPerFrame);
+
+        onProgress?.Invoke(Mathf.Min(pool.Count, targetCount), targetCount);
+
+        while (pool.Count < targetCount)
+        {
+            int createdThisFrame = 0;
+
+            while (pool.Count < targetCount && createdThisFrame < frameBudget)
             {
-                pooledInstance = instanceObject.AddComponent<PooledInstance>();
+                pool.Enqueue(CreatePooledInstance(prefab));
+                createdThisFrame++;
             }
 
-            pooledInstance.Initialize(this, prefab);
-            pooledInstance.transform.SetParent(GetOrCreatePoolRoot(prefab), false);
-            pooledInstance.gameObject.SetActive(false);
-            pool.Enqueue(pooledInstance);
+            onProgress?.Invoke(Mathf.Min(pool.Count, targetCount), targetCount);
+
+            if (pool.Count < targetCount)
+            {
+                yield return null;
+            }
         }
+    }
+
+    private PooledInstance CreatePooledInstance(GameObject prefab)
+    {
+        GameObject instanceObject = Instantiate(prefab, Vector3.zero, Quaternion.identity);
+        PooledInstance pooledInstance = instanceObject.GetComponent<PooledInstance>();
+
+        if (pooledInstance == null)
+        {
+            pooledInstance = instanceObject.AddComponent<PooledInstance>();
+        }
+
+        pooledInstance.Initialize(this, prefab);
+        RuntimeVfxUtility.PrepareForPool(instanceObject);
+        pooledInstance.transform.SetParent(GetOrCreatePoolRoot(prefab), false);
+        pooledInstance.gameObject.SetActive(false);
+        return pooledInstance;
+    }
+
+    private int GetAvailableCountInternal(GameObject prefab)
+    {
+        Queue<PooledInstance> pool = GetOrCreatePool(prefab);
+        return pool.Count;
     }
 
     private Queue<PooledInstance> GetOrCreatePool(GameObject prefab)

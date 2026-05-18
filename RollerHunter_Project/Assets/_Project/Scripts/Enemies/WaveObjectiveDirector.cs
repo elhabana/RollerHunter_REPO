@@ -7,6 +7,7 @@ public sealed class WaveObjectiveDirector
     private readonly DefendableBuilding[] defendableBuildings;
     private readonly UIBuildingObjective buildingObjectiveUI;
     private readonly List<DefendableBuilding> activeTargetBuildings = new List<DefendableBuilding>();
+    private readonly List<DefendableBuilding> aliveBuildingsBuffer = new List<DefendableBuilding>(8);
 
     public WaveObjectiveDirector(DefendableBuilding[] defendableBuildings, UIBuildingObjective buildingObjectiveUI)
     {
@@ -169,10 +170,10 @@ public sealed class WaveObjectiveDirector
 
     private List<DefendableBuilding> GetAliveBuildings()
     {
-        if (defendableBuildings == null || defendableBuildings.Length == 0)
-            return new List<DefendableBuilding>();
+        aliveBuildingsBuffer.Clear();
 
-        List<DefendableBuilding> aliveBuildings = new List<DefendableBuilding>();
+        if (defendableBuildings == null || defendableBuildings.Length == 0)
+            return aliveBuildingsBuffer;
 
         for (int i = 0; i < defendableBuildings.Length; i++)
         {
@@ -181,9 +182,9 @@ public sealed class WaveObjectiveDirector
             if (building == null || building.IsDestroyed)
                 continue;
 
-            aliveBuildings.Add(building);
+            aliveBuildingsBuffer.Add(building);
         }
 
-        return aliveBuildings;
+        return aliveBuildingsBuffer;
     }
 }

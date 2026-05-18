@@ -36,6 +36,20 @@ public sealed class WaveEnemyRoster
         return aliveEnemies.Count;
     }
 
+    public void CopyAliveEnemyChasesTo(List<EnemyChase> results)
+    {
+        if (results == null)
+            return;
+
+        results.Clear();
+        aliveEnemyChases.RemoveAll(chase => chase == null);
+
+        for (int i = 0; i < aliveEnemyChases.Count; i++)
+        {
+            results.Add(aliveEnemyChases[i]);
+        }
+    }
+
     public void AssignTargetBuildingToAliveEnemies(DefendableBuilding building)
     {
         aliveEnemyChases.RemoveAll(chase => chase == null);
@@ -82,6 +96,23 @@ public sealed class WaveEnemyRoster
 
         aliveEnemyChases.RemoveAll(chase => chase == null);
         formationPlanner.SendToControlledIdle(aliveEnemyChases, destroyedBuilding.transform.position);
+    }
+
+    public void PlayVictoryFlexForAliveEnemies()
+    {
+        aliveEnemyChases.RemoveAll(chase => chase == null);
+
+        for (int i = 0; i < aliveEnemyChases.Count; i++)
+        {
+            EnemyAnimationController animationController = aliveEnemyChases[i].GetComponentInChildren<EnemyAnimationController>();
+
+            if (animationController == null)
+            {
+                animationController = aliveEnemyChases[i].GetComponentInParent<EnemyAnimationController>();
+            }
+
+            animationController?.PlayFlex();
+        }
     }
 
     public void SendAliveEnemiesToSpawnAndDespawn(SpawnPoint[] spawnPoints, EnemySpawnFeedback spawnFeedback)

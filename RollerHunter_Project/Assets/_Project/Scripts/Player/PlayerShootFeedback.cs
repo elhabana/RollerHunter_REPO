@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class PlayerShootFeedback : MonoBehaviour
@@ -28,8 +29,28 @@ public class PlayerShootFeedback : MonoBehaviour
             weaponShooter = GetComponent<WeaponShooter>();
         }
 
-        WarmupVfxPool(tracerPrefab);
-        WarmupVfxPool(impactPrefab);
+        if (audioSource == null)
+        {
+            audioSource = GetComponent<AudioSource>();
+        }
+
+    }
+
+    public IEnumerator WarmupAsync(int count = 1, int budgetPerFrame = 1)
+    {
+        yield return RuntimeAudioPreloader.LoadAsync(shotClip);
+        yield return RuntimeAudioPreloader.LoadAsync(tracerClip);
+        yield return RuntimeAudioPreloader.LoadAsync(impactClip);
+
+        if (tracerPrefab != null)
+        {
+            yield return RuntimeVfxUtility.WarmupAsync(tracerPrefab, count, budgetPerFrame);
+        }
+
+        if (impactPrefab != null)
+        {
+            yield return RuntimeVfxUtility.WarmupAsync(impactPrefab, count, budgetPerFrame);
+        }
     }
 
     private void OnEnable()
@@ -113,8 +134,8 @@ public class PlayerShootFeedback : MonoBehaviour
             return;
 
         GameObject instance = RuntimePrefabPool.Spawn(prefab, position, rotation);
-        RestartOneShotParticles(instance);
-        ScheduleRelease(instance, lifetime);
+        RuntimeVfxUtility.RestartParticles(instance);
+        RuntimeVfxUtility.ReleaseOrDestroy(instance, lifetime);
     }
 
     private void PlayClip(AudioClip clip, Vector3 position, float volume)
@@ -131,46 +152,4 @@ public class PlayerShootFeedback : MonoBehaviour
         AudioSource.PlayClipAtPoint(clip, position, volume);
     }
 
-    private void ScheduleRelease(GameObject instance, float lifetime)
-    {
-        if (instance == null)
-            return;
-
-        PooledInstance pooledInstance = instance.GetComponent<PooledInstance>();
-
-        if (pooledInstance != null)
-        {
-            pooledInstance.ScheduleRelease(lifetime);
-            return;
-        }
-
-        if (lifetime > 0f)
-        {
-            Destroy(instance, lifetime);
-        }
-    }
-
-    private void WarmupVfxPool(GameObject prefab)
-    {
-        if (prefab == null)
-            return;
-
-        RuntimePrefabPool.Warmup(prefab);
-    }
-
-    private void RestartOneShotParticles(GameObject instance)
-    {
-        if (instance == null)
-            return;
-
-        ParticleSystem[] particleSystems = instance.GetComponentsInChildren<ParticleSystem>(true);
-
-        for (int i = 0; i < particleSystems.Length; i++)
-        {
-            ParticleSystem particleSystem = particleSystems[i];
-            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            particleSystem.Clear(true);
-            particleSystem.Play(true);
-        }
-    }
 }

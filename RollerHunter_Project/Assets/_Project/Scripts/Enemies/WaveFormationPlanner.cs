@@ -11,6 +11,8 @@ public sealed class WaveFormationPlanner
     private readonly float destroyedBuildingAvoidanceRadius;
     private readonly float assaultSurroundRadius;
     private readonly float assaultPointRandomOffset;
+    private readonly List<EnemyChase> targetGroup = new List<EnemyChase>(32);
+    private readonly List<DefendableBuilding> aliveBuildingsBuffer = new List<DefendableBuilding>(8);
 
     public WaveFormationPlanner(
         DefendableBuilding[] defendableBuildings,
@@ -63,8 +65,6 @@ public sealed class WaveFormationPlanner
 
         if (aliveEnemyChases.Count == 0)
             return;
-
-        List<EnemyChase> targetGroup = new List<EnemyChase>();
 
         for (int targetIndex = 0; targetIndex < activeWaveTargetBuildings.Count; targetIndex++)
         {
@@ -226,10 +226,10 @@ public sealed class WaveFormationPlanner
 
     private List<DefendableBuilding> GetAliveBuildingsExcluding(DefendableBuilding excludedBuilding)
     {
-        List<DefendableBuilding> aliveBuildings = new List<DefendableBuilding>();
+        aliveBuildingsBuffer.Clear();
 
         if (defendableBuildings == null)
-            return aliveBuildings;
+            return aliveBuildingsBuffer;
 
         for (int i = 0; i < defendableBuildings.Length; i++)
         {
@@ -238,9 +238,9 @@ public sealed class WaveFormationPlanner
             if (building == null || building == excludedBuilding || building.IsDestroyed)
                 continue;
 
-            aliveBuildings.Add(building);
+            aliveBuildingsBuffer.Add(building);
         }
 
-        return aliveBuildings;
+        return aliveBuildingsBuffer;
     }
 }

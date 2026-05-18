@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -16,10 +17,15 @@ public class GameOverMenuController : MonoBehaviour
     [SerializeField] private CameraController cameraController;
     [SerializeField] private ScoreManager scoreManager;
     [SerializeField] private LeaderboardScrollViewUI leaderboardScrollViewUI;
+    [SerializeField] private UILoading loadingPanel;
 
     [Header("Scenes")]
     [SerializeField] private string gameplaySceneName = "Gameplay";
     [SerializeField] private string mainMenuSceneName = "MainMenu";
+
+    [Header("Loading")]
+    [SerializeField] private string loadingMessage = "Cargando...";
+    [SerializeField] [Range(0.1f, 0.9f)] private float sceneLoadProgressShare = 0.65f;
 
     [Header("Behavior")]
     [SerializeField] private bool pauseGameOnPlayerDeath = false;
@@ -28,6 +34,7 @@ public class GameOverMenuController : MonoBehaviour
 
     private bool hasShownGameOver;
     private bool isSubscribedToPlayerDeath;
+    private bool isLoadingScene;
 
     private void Awake()
     {
@@ -125,14 +132,85 @@ public class GameOverMenuController : MonoBehaviour
 
         if (isGameplayScene)
         {
-            CameraController.CaptureMouseOnNextSceneLoad = false;
-            CameraController.HideMouseOnNextSceneLoad = true;
+            CameraController.CaptureMouseOnNextSceneLoad = true;
+            CameraController.HideMouseOnNextSceneLoad = false;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = false;
         }
 
         Time.timeScale = 1f;
+
+        if (isGameplayScene)
+        {
+            if (!isLoadingScene)
+            {
+                StartCoroutine(LoadGameplaySceneAsync(sceneName));
+            }
+
+            return;
+        }
+
         SceneManager.LoadScene(sceneName);
+    }
+
+    private IEnumerator LoadGameplaySceneAsync(string sceneName)
+    {
+        isLoadingScene = true;
+        loadingPanel = ResolveLoadingPanel();
+
+        if (loadingPanel == null)
+        {
+            AsyncOperation fallbackOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+
+            while (fallbackOperation != null && !fallbackOperation.isDone)
+            {
+                yield return null;
+            }
+
+            isLoadingScene = false;
+            yield break;
+        }
+
+        loadingPanel.BeginPersistentTransition(loadingMessage);
+        loadingPanel.SetProgress(0f);
+
+        AsyncOperation loadOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+
+        if (loadOperation == null)
+        {
+            Debug.LogWarning("No se pudo iniciar la recarga async de gameplay.");
+            loadingPanel.HideAndReleasePersistentTransition();
+            isLoadingScene = false;
+            yield break;
+        }
+
+        loadOperation.allowSceneActivation = false;
+
+        while (loadOperation.progress < 0.9f)
+        {
+            float normalizedProgress = Mathf.Clamp01(loadOperation.progress / 0.9f);
+            loadingPanel.SetProgress(normalizedProgress * sceneLoadProgressShare);
+            yield return null;
+        }
+
+        loadingPanel.SetProgress(sceneLoadProgressShare);
+        loadOperation.allowSceneActivation = true;
+
+        while (!loadOperation.isDone)
+        {
+            yield return null;
+        }
+
+        isLoadingScene = false;
+    }
+
+    private UILoading ResolveLoadingPanel()
+    {
+        if (loadingPanel != null)
+            return loadingPanel;
+
+        loadingPanel = GameplayReferenceCache.GetLoadingPanel();
+        return loadingPanel;
     }
 
     private void EnsureDeathCameraSwitchReference()
@@ -150,7 +228,7 @@ public class GameOverMenuController : MonoBehaviour
         if (playerDeathCameraSwitch != null)
             return;
 
-        playerDeathCameraSwitch = FindFirstObjectByType<PlayerDeathCameraSwitch>(FindObjectsInactive.Include);
+        playerDeathCameraSwitch = GameplayReferenceCache.FindFirst<PlayerDeathCameraSwitch>();
     }
 
     private void ResolvePlayerReferences()
@@ -174,7 +252,7 @@ public class GameOverMenuController : MonoBehaviour
 
         if (playerHealth == null)
         {
-            playerHealth = FindFirstObjectByType<PlayerHealth>(FindObjectsInactive.Include);
+            playerHealth = GameplayReferenceCache.GetPlayerHealth();
         }
 
         if (playerHealth == null)
@@ -217,11 +295,11 @@ public class GameOverMenuController : MonoBehaviour
 
         if (scoreManager == null)
         {
-            scoreManager = ScoreManager.instance ??
+            scoreManager = GameplayReferenceCache.GetScoreManager() ??
                 playerHealth.GetComponent<ScoreManager>() ??
                 playerHealth.GetComponentInParent<ScoreManager>() ??
                 playerHealth.GetComponentInChildren<ScoreManager>(true) ??
-                FindFirstObjectByType<ScoreManager>(FindObjectsInactive.Include);
+                GameplayReferenceCache.FindFirst<ScoreManager>();
         }
     }
 
@@ -251,7 +329,7 @@ public class GameOverMenuController : MonoBehaviour
 
         if (deadCameraObject == null)
         {
-            deadCameraObject = GameObject.Find(DefaultDeadCameraName);
+            deadCameraObject = GameplayReferenceCache.FindSceneObjectByName(DefaultDeadCameraName);
         }
 
         Camera[] sceneCameras = playerHealth != null && playerHealth.transform.root != null
@@ -287,7 +365,7 @@ public class GameOverMenuController : MonoBehaviour
 
             if (gameplayCameraObject == null)
             {
-                gameplayCameraObject = GameObject.Find(DefaultGameplayCameraName);
+                gameplayCameraObject = GameplayReferenceCache.FindSceneObjectByName(DefaultGameplayCameraName);
             }
 
             if (gameplayCameraObject != null)
@@ -353,7 +431,7 @@ public class GameOverMenuController : MonoBehaviour
     {
         if (scoreManager == null)
         {
-            scoreManager = ScoreManager.instance ?? FindFirstObjectByType<ScoreManager>(FindObjectsInactive.Include);
+            scoreManager = GameplayReferenceCache.GetScoreManager();
         }
 
         if (scoreManager != null)
@@ -366,7 +444,7 @@ public class GameOverMenuController : MonoBehaviour
     {
         if (scoreManager == null)
         {
-            scoreManager = ScoreManager.instance ?? FindFirstObjectByType<ScoreManager>(FindObjectsInactive.Include);
+            scoreManager = GameplayReferenceCache.GetScoreManager();
         }
 
         if (scoreManager != null)
@@ -379,12 +457,12 @@ public class GameOverMenuController : MonoBehaviour
     {
         if (leaderboardScrollViewUI == null)
         {
-            leaderboardScrollViewUI = FindFirstObjectByType<LeaderboardScrollViewUI>(FindObjectsInactive.Include);
+            leaderboardScrollViewUI = GameplayReferenceCache.FindFirst<LeaderboardScrollViewUI>();
         }
 
         if (leaderboardScrollViewUI == null)
         {
-            GameObject panelScore = GameObject.Find("Panel_Score");
+            GameObject panelScore = GameplayReferenceCache.FindSceneObjectByName("Panel_Score");
 
             if (panelScore != null)
             {

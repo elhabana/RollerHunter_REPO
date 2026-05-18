@@ -28,7 +28,7 @@ public class MainMenuController : MonoBehaviour
 
         if (loadingPanel == null)
         {
-            loadingPanel = UILoading.ResolveActiveInstance();
+            loadingPanel = GameplayReferenceCache.GetLoadingPanel();
         }
 
         ResolvePlayerNameInput();
@@ -118,7 +118,7 @@ public class MainMenuController : MonoBehaviour
         if (loadingPanel != null)
             return loadingPanel;
 
-        loadingPanel = UILoading.ResolveActiveInstance();
+        loadingPanel = GameplayReferenceCache.GetLoadingPanel();
         return loadingPanel;
     }
 
@@ -126,7 +126,7 @@ public class MainMenuController : MonoBehaviour
     {
         if (playerNameLabelObject == null)
         {
-            GameObject nameScoreObject = GameObject.Find("NameScore");
+            GameObject nameScoreObject = GameplayReferenceCache.FindSceneObjectByName("NameScore");
 
             if (nameScoreObject != null)
             {
@@ -138,13 +138,13 @@ public class MainMenuController : MonoBehaviour
         {
             playerNameInputController = GetComponent<MainMenuPlayerNameInput>() ??
                 GetComponentInChildren<MainMenuPlayerNameInput>(true) ??
-                FindFirstObjectByType<MainMenuPlayerNameInput>(FindObjectsInactive.Include);
+                GameplayReferenceCache.FindFirst<MainMenuPlayerNameInput>();
         }
 
         if (playerNameInput == null)
         {
             playerNameInput = GetComponentInChildren<TMP_InputField>(true) ??
-                FindFirstObjectByType<TMP_InputField>(FindObjectsInactive.Include);
+                GameplayReferenceCache.FindFirst<TMP_InputField>();
         }
 
         if (playerNameInputController == null && playerNameInput != null)

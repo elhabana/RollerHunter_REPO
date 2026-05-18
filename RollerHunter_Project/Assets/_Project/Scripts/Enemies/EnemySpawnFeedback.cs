@@ -31,7 +31,6 @@ public class EnemySpawnFeedback : MonoBehaviour
             audioSource = GetComponent<AudioSource>();
         }
 
-        WarmupVfxPool();
     }
 
     public float PlaySpawnFeedback(SpawnPoint spawnPoint, Vector3 position, Quaternion rotation)
@@ -59,9 +58,8 @@ public class EnemySpawnFeedback : MonoBehaviour
             return;
 
         GameObject instance = RuntimePrefabPool.Spawn(spawnVfxPrefab, position, rotation);
-        ForceOneShot(instance);
-
-        ScheduleRelease(instance, spawnVfxLifetime);
+        RuntimeVfxUtility.RestartParticles(instance, true);
+        RuntimeVfxUtility.ReleaseOrDestroy(instance, spawnVfxLifetime);
     }
 
     private void PlaySpawnClip(Vector3 position)
@@ -85,69 +83,19 @@ public class EnemySpawnFeedback : MonoBehaviour
         return lastSpawnPointAudioSource != null ? lastSpawnPointAudioSource : audioSource;
     }
 
-    private void ForceOneShot(GameObject instance)
-    {
-        ParticleSystem[] particleSystems = instance.GetComponentsInChildren<ParticleSystem>(true);
-
-        for (int i = 0; i < particleSystems.Length; i++)
-        {
-            ParticleSystem particleSystem = particleSystems[i];
-            ParticleSystem.MainModule main = particleSystem.main;
-            main.loop = false;
-            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            particleSystem.Clear(true);
-            particleSystem.Play(true);
-        }
-    }
-
     private void OnValidate()
     {
         spawnVfxLifetime = Mathf.Max(0f, spawnVfxLifetime);
     }
 
-    public IEnumerator WarmupAsync()
+    public IEnumerator WarmupAsync(int count = 1, int budgetPerFrame = 1)
     {
-        if (spawnClip != null && spawnClip.loadState == AudioDataLoadState.Unloaded)
-        {
-            spawnClip.LoadAudioData();
-
-            while (spawnClip.loadState == AudioDataLoadState.Loading)
-            {
-                yield return null;
-            }
-        }
+        yield return RuntimeAudioPreloader.LoadAsync(spawnClip);
 
         if (spawnVfxPrefab == null)
             yield break;
 
-        RuntimePrefabPool.Warmup(spawnVfxPrefab);
-        yield return null;
+        yield return RuntimeVfxUtility.WarmupAsync(spawnVfxPrefab, count, budgetPerFrame);
     }
 
-    private void ScheduleRelease(GameObject instance, float lifetime)
-    {
-        if (instance == null)
-            return;
-
-        PooledInstance pooledInstance = instance.GetComponent<PooledInstance>();
-
-        if (pooledInstance != null)
-        {
-            pooledInstance.ScheduleRelease(lifetime);
-            return;
-        }
-
-        if (lifetime > 0f)
-        {
-            Destroy(instance, lifetime);
-        }
-    }
-
-    private void WarmupVfxPool()
-    {
-        if (spawnVfxPrefab == null)
-            return;
-
-        RuntimePrefabPool.Warmup(spawnVfxPrefab);
-    }
 }

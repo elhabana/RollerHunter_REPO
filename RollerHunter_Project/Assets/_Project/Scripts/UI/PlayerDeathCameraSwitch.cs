@@ -28,7 +28,7 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
             musicPlayer = GetComponent<MainMenuMusicPlayer>() ??
                 GetComponentInParent<MainMenuMusicPlayer>() ??
                 GetComponentInChildren<MainMenuMusicPlayer>(true) ??
-                FindFirstObjectByType<MainMenuMusicPlayer>();
+                GameplayReferenceCache.GetMusicPlayer();
         }
 
         SetCameraState(gameplayCamera, true);
@@ -87,7 +87,7 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
         if (gameplayCamera == null)
         {
-            Camera mainCamera = Camera.main;
+            Camera mainCamera = GameplayReferenceCache.GetActiveCamera();
 
             if (mainCamera != null)
             {
@@ -95,7 +95,7 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
             }
             else
             {
-                GameObject namedGameplayCamera = GameObject.Find(DefaultGameplayCameraName);
+                GameObject namedGameplayCamera = GameplayReferenceCache.FindSceneObjectByName(DefaultGameplayCameraName);
 
                 if (namedGameplayCamera != null)
                 {
@@ -116,7 +116,7 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
         if (deadCamera == null)
         {
-            GameObject namedDeadCamera = GameObject.Find(DefaultDeadCameraName);
+            GameObject namedDeadCamera = GameplayReferenceCache.FindSceneObjectByName(DefaultDeadCameraName);
 
             if (namedDeadCamera != null)
             {

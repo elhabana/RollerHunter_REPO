@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 public class DefendableBuilding : MonoBehaviour, IDamageable
@@ -64,6 +65,16 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
         OnHealthChanged?.Invoke(this);
     }
 
+    public IEnumerator WarmupAsync(int markerCount = 1, int budgetPerFrame = 1)
+    {
+        yield return RuntimeAudioPreloader.LoadAsync(destroySound);
+
+        if (roundMarkerVfxPrefab != null)
+        {
+            yield return RuntimeVfxUtility.WarmupAsync(roundMarkerVfxPrefab, markerCount, budgetPerFrame);
+        }
+    }
+
     public void PlayRoundMarkerVfx()
     {
         if (roundMarkerVfxPrefab == null)
@@ -95,17 +106,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
         if (activeMarkerInstance == null)
             return;
 
-        PooledInstance pooledInstance = activeMarkerInstance.GetComponent<PooledInstance>();
-
-        if (pooledInstance != null)
-        {
-            pooledInstance.ReleaseNow();
-        }
-        else
-        {
-            Destroy(activeMarkerInstance);
-        }
-
+        RuntimeVfxUtility.ReleaseOrDestroy(activeMarkerInstance, 0f);
         activeMarkerInstance = null;
     }
 
@@ -114,15 +115,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
         if (vfxInstance == null)
             return;
 
-        ParticleSystem[] particleSystems = vfxInstance.GetComponentsInChildren<ParticleSystem>(true);
-
-        for (int i = 0; i < particleSystems.Length; i++)
-        {
-            ParticleSystem particleSystem = particleSystems[i];
-            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            particleSystem.Clear(true);
-            particleSystem.Play(true);
-        }
+        RuntimeVfxUtility.RestartParticles(vfxInstance);
     }
 
     private void SetDestroyedStateVfxActive(bool isActive)
