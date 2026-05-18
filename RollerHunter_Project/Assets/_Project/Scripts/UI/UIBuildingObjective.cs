@@ -5,6 +5,18 @@ using UnityEngine.UI;
 
 public class UIBuildingObjective : MonoBehaviour
 {
+    [System.Serializable]
+    private class BuildingHealthSlot
+    {
+        public GameObject root;
+        public TMP_Text buildingNameText;
+        public Slider healthSlider;
+
+        [System.NonSerialized] public DefendableBuilding building;
+        [System.NonSerialized] public CanvasGroup canvasGroup;
+        [System.NonSerialized] public float hideAtTime = -1f;
+    }
+
     [Header("Behavior")]
     [SerializeField] private float hideDelayAfterDamage = 4f;
     [SerializeField] private int sortingOrder = 250;
@@ -13,12 +25,13 @@ public class UIBuildingObjective : MonoBehaviour
     [SerializeField] private GameObject root;
     [SerializeField] private TMP_Text buildingNameText;
     [SerializeField] private Slider healthSlider;
+    [SerializeField] private BuildingHealthSlot[] healthSlots;
 
     private DefendableBuilding currentBuilding;
     private readonly List<DefendableBuilding> subscribedBuildings = new List<DefendableBuilding>();
+    private readonly List<DefendableBuilding> displayedBuildings = new List<DefendableBuilding>();
     private CanvasGroup canvasGroup;
     private Canvas rootCanvas;
-    private float hideAtTime = -1f;
 
     private void Awake()
     {
@@ -37,29 +50,50 @@ public class UIBuildingObjective : MonoBehaviour
             healthSlider = GetComponentInChildren<Slider>(true);
         }
 
+        ResolveHealthSlots();
         EnsureCanvasSetup();
         SetVisible(false);
     }
 
     private void Update()
     {
-        if (hideAtTime < 0f)
-            return;
+        bool anyVisible = false;
 
-        if (Time.time >= hideAtTime)
+        for (int i = 0; i < healthSlots.Length; i++)
         {
-            hideAtTime = -1f;
-            SetVisible(false);
+            BuildingHealthSlot slot = healthSlots[i];
+
+            if (slot == null)
+                continue;
+
+            if (slot.hideAtTime >= 0f && Time.time >= slot.hideAtTime)
+            {
+                slot.hideAtTime = -1f;
+                SetSlotVisible(slot, false);
+            }
+
+            if (slot.hideAtTime >= 0f)
+            {
+                anyVisible = true;
+            }
         }
+
+        SetVisible(anyVisible);
     }
 
     public void ShowBuilding(DefendableBuilding building)
     {
         UnsubscribeFromCurrentBuilding();
+        displayedBuildings.Clear();
 
         currentBuilding = building;
-        hideAtTime = -1f;
-        RefreshUI();
+        if (building != null)
+        {
+            displayedBuildings.Add(building);
+        }
+
+        AssignBuildingsToSlots(displayedBuildings);
+        RefreshAllSlots();
         SetVisible(false);
 
         if (currentBuilding != null)
@@ -73,10 +107,22 @@ public class UIBuildingObjective : MonoBehaviour
     public void ShowBuildings(IReadOnlyList<DefendableBuilding> buildings)
     {
         UnsubscribeFromCurrentBuilding();
+        displayedBuildings.Clear();
 
         currentBuilding = buildings != null && buildings.Count > 0 ? buildings[0] : null;
-        hideAtTime = -1f;
-        RefreshUI();
+        if (buildings != null)
+        {
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                if (buildings[i] != null)
+                {
+                    displayedBuildings.Add(buildings[i]);
+                }
+            }
+        }
+
+        AssignBuildingsToSlots(displayedBuildings);
+        RefreshAllSlots();
         SetVisible(false);
 
         if (buildings == null)
@@ -100,48 +146,208 @@ public class UIBuildingObjective : MonoBehaviour
     public void Hide()
     {
         UnsubscribeFromCurrentBuilding();
+        displayedBuildings.Clear();
         currentBuilding = null;
-        hideAtTime = -1f;
+        AssignBuildingsToSlots(displayedBuildings);
+        RefreshAllSlots();
         SetVisible(false);
     }
 
     private void HandleBuildingHealthChanged(DefendableBuilding building)
     {
         currentBuilding = building;
-        RefreshUI();
+        BuildingHealthSlot slot = GetSlotForBuilding(building);
+
+        if (slot == null)
+            return;
+
+        RefreshSlot(slot);
+        SetSlotVisible(slot, true);
+        slot.hideAtTime = Time.time + hideDelayAfterDamage;
         SetVisible(true);
-        hideAtTime = Time.time + hideDelayAfterDamage;
     }
 
-    private void RefreshUI()
+    private void ResolveHealthSlots()
     {
-        if (currentBuilding == null)
+        if (healthSlots != null && healthSlots.Length > 0)
         {
-            if (buildingNameText != null)
-            {
-                buildingNameText.text = string.Empty;
-            }
-
-            if (healthSlider != null)
-            {
-                healthSlider.minValue = 0f;
-                healthSlider.maxValue = 1f;
-                healthSlider.value = 0f;
-            }
-
+            InitializeHealthSlots();
             return;
         }
 
-        if (buildingNameText != null)
+        Transform searchRoot = root != null ? root.transform : transform;
+        Slider[] sliders = searchRoot.GetComponentsInChildren<Slider>(true);
+
+        if (sliders.Length == 0 && healthSlider != null)
         {
-            buildingNameText.text = currentBuilding.DisplayName;
+            sliders = new[] { healthSlider };
         }
 
-        if (healthSlider != null)
+        int slotCount = Mathf.Max(1, sliders.Length);
+        healthSlots = new BuildingHealthSlot[slotCount];
+
+        for (int i = 0; i < healthSlots.Length; i++)
         {
-            healthSlider.minValue = 0f;
-            healthSlider.maxValue = currentBuilding.MaxHealth;
-            healthSlider.value = currentBuilding.CurrentHealth;
+            Slider slider = i < sliders.Length ? sliders[i] : healthSlider;
+            GameObject slotRoot = slider != null && slider.transform.parent != null
+                ? slider.transform.parent.gameObject
+                : gameObject;
+
+            healthSlots[i] = new BuildingHealthSlot
+            {
+                root = slotRoot,
+                healthSlider = slider,
+                buildingNameText = FindSlotText(slotRoot, i)
+            };
+        }
+
+        InitializeHealthSlots();
+    }
+
+    private TMP_Text FindSlotText(GameObject slotRoot, int slotIndex)
+    {
+        TMP_Text slotText = slotRoot != null ? slotRoot.GetComponentInChildren<TMP_Text>(true) : null;
+
+        if (slotText != null)
+            return slotText;
+
+        if (slotIndex == 0)
+            return buildingNameText;
+
+        return null;
+    }
+
+    private void InitializeHealthSlots()
+    {
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            BuildingHealthSlot slot = healthSlots[i];
+
+            if (slot == null)
+                continue;
+
+            if (slot.root == null && slot.healthSlider != null)
+            {
+                slot.root = slot.healthSlider.transform.parent != null
+                    ? slot.healthSlider.transform.parent.gameObject
+                    : slot.healthSlider.gameObject;
+            }
+
+            if (slot.buildingNameText == null && slot.root != null)
+            {
+                slot.buildingNameText = slot.root.GetComponentInChildren<TMP_Text>(true);
+            }
+
+            if (slot.healthSlider == null && slot.root != null)
+            {
+                slot.healthSlider = slot.root.GetComponentInChildren<Slider>(true);
+            }
+
+            if (slot.root != null)
+            {
+                slot.canvasGroup = slot.root.GetComponent<CanvasGroup>();
+
+                if (slot.canvasGroup == null)
+                {
+                    slot.canvasGroup = slot.root.AddComponent<CanvasGroup>();
+                }
+            }
+
+            SetSlotVisible(slot, false);
+        }
+    }
+
+    private void AssignBuildingsToSlots(IReadOnlyList<DefendableBuilding> buildings)
+    {
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            BuildingHealthSlot slot = healthSlots[i];
+
+            if (slot == null)
+                continue;
+
+            slot.building = buildings != null && i < buildings.Count ? buildings[i] : null;
+            slot.hideAtTime = -1f;
+            SetSlotVisible(slot, false);
+        }
+    }
+
+    private BuildingHealthSlot GetSlotForBuilding(DefendableBuilding building)
+    {
+        if (building == null)
+            return null;
+
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            BuildingHealthSlot slot = healthSlots[i];
+
+            if (slot != null && slot.building == building)
+            {
+                return slot;
+            }
+        }
+
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            BuildingHealthSlot slot = healthSlots[i];
+
+            if (slot != null && slot.building == null)
+            {
+                slot.building = building;
+                return slot;
+            }
+        }
+
+        return healthSlots.Length > 0 ? healthSlots[0] : null;
+    }
+
+    private void RefreshAllSlots()
+    {
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            RefreshSlot(healthSlots[i]);
+        }
+    }
+
+    private void RefreshSlot(BuildingHealthSlot slot)
+    {
+        if (slot == null)
+            return;
+
+        if (slot.buildingNameText != null)
+        {
+            slot.buildingNameText.text = slot.building != null ? slot.building.DisplayName : string.Empty;
+        }
+
+        if (slot.healthSlider == null)
+            return;
+
+        slot.healthSlider.minValue = 0f;
+        slot.healthSlider.maxValue = slot.building != null ? slot.building.MaxHealth : 1f;
+        slot.healthSlider.value = slot.building != null ? slot.building.CurrentHealth : 0f;
+    }
+
+    private void SetSlotVisible(BuildingHealthSlot slot, bool visible)
+    {
+        if (slot == null)
+            return;
+
+        if (slot.root != null && !slot.root.activeSelf)
+        {
+            slot.root.SetActive(true);
+        }
+
+        if (slot.canvasGroup != null)
+        {
+            slot.canvasGroup.alpha = visible ? 1f : 0f;
+            slot.canvasGroup.interactable = visible;
+            slot.canvasGroup.blocksRaycasts = visible;
+            return;
+        }
+
+        if (slot.root != null)
+        {
+            slot.root.SetActive(visible);
         }
     }
 

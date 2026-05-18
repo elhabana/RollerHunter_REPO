@@ -28,6 +28,14 @@ public class EnemyChase : MonoBehaviour
     [SerializeField] private float rotationSpeed = 8f;
     [SerializeField] private float destinationRefreshDistance = 0.35f;
 
+    [Header("Open Space Preference")]
+    [SerializeField] private bool preferOpenSpaces = true;
+    [SerializeField] private float openSpaceSearchRadius = 5f;
+    [SerializeField] private float openSpaceMinClearance = 2.25f;
+    [SerializeField] private int openSpaceCandidateSamples = 12;
+    [SerializeField] private int openSpaceProbeCount = 8;
+    [SerializeField] private float openSpaceRepathInterval = 0.25f;
+
     [Header("Roaming")]
     [SerializeField] private bool roamWhenIdle = true;
     [SerializeField] private float roamRadius = 12f;
@@ -70,9 +78,13 @@ public class EnemyChase : MonoBehaviour
     private Vector3 roamOrigin;
     private Vector3 retreatDestination;
     private Vector3 lastRequestedDestination;
+    private Vector3 lastRawDestination;
     private Vector3 supportPosition;
     private Vector3 controlledIdleCenter;
+    private NavMeshPath openSpacePath;
+    private float nextOpenSpaceResolveTime;
     private bool hasRequestedDestination;
+    private bool hasResolvedOpenSpaceDestination;
     private bool hasSupportPosition;
     private bool isInControlledIdle;
     private bool isReturningToSpawn;
@@ -103,6 +115,8 @@ public class EnemyChase : MonoBehaviour
             agent.updatePosition = true;
             agent.updateRotation = false;
         }
+
+        openSpacePath = new NavMeshPath();
 
         if (rb == null)
         {
@@ -152,6 +166,7 @@ public class EnemyChase : MonoBehaviour
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
+        NormalizeOpenSpaceSettings();
     }
 
     private void Update()
@@ -357,7 +372,7 @@ public class EnemyChase : MonoBehaviour
         nextUpdateTime = 0f;
         agent.ResetPath();
         agent.stoppingDistance = 0f;
-        agent.SetDestination(retreatDestination);
+        RequestDestination(retreatDestination, true);
     }
 
     public void SetTargetBuilding(DefendableBuilding building)
@@ -380,6 +395,7 @@ public class EnemyChase : MonoBehaviour
         targetBuilding = null;
         hasSupportPosition = false;
         hasRequestedDestination = false;
+        hasResolvedOpenSpaceDestination = false;
         nextRoamTime = 0f;
         nextUpdateTime = 0f;
         RequestControlledIdleDestination(true);
@@ -426,6 +442,7 @@ public class EnemyChase : MonoBehaviour
         targetBuilding = null;
         hasSupportPosition = false;
         hasRequestedDestination = false;
+        hasResolvedOpenSpaceDestination = false;
         nextUpdateTime = 0f;
         nextSupportRefreshTime = 0f;
         nextAssaultRefreshTime = 0f;
@@ -637,6 +654,8 @@ public class EnemyChase : MonoBehaviour
 
     private void RequestDestination(Vector3 destination, bool force)
     {
+        Vector3 requestedDestination = destination;
+
         if (!force && hasRequestedDestination)
         {
             float sqrDistance = (destination - lastRequestedDestination).sqrMagnitude;
@@ -645,9 +664,111 @@ public class EnemyChase : MonoBehaviour
                 return;
         }
 
+        destination = ResolveOpenSpaceDestination(destination, force);
         agent.SetDestination(destination);
+        lastRawDestination = requestedDestination;
         lastRequestedDestination = destination;
         hasRequestedDestination = true;
+    }
+
+    private Vector3 ResolveOpenSpaceDestination(Vector3 destination, bool force)
+    {
+        if (!preferOpenSpaces || agent == null || !agent.isOnNavMesh || openSpaceSearchRadius <= 0f)
+            return destination;
+
+        if (!force && hasResolvedOpenSpaceDestination && Time.time < nextOpenSpaceResolveTime)
+            return lastRequestedDestination;
+
+        if (!force && hasResolvedOpenSpaceDestination)
+        {
+            float sqrRawDelta = (destination - lastRawDestination).sqrMagnitude;
+
+            if (sqrRawDelta < destinationRefreshDistance * destinationRefreshDistance)
+                return lastRequestedDestination;
+        }
+
+        nextOpenSpaceResolveTime = Time.time + openSpaceRepathInterval;
+
+        if (!NavMesh.SamplePosition(destination, out NavMeshHit baseHit, openSpaceSearchRadius, GetAreaMask()))
+            return destination;
+
+        Vector3 bestPoint = baseHit.position;
+        float baseScore = ScoreOpenSpaceCandidate(baseHit.position, destination, false);
+        float bestScore = baseScore;
+        bool foundWideCandidate = baseScore >= openSpaceMinClearance;
+
+        int samples = Mathf.Max(1, openSpaceCandidateSamples);
+
+        for (int i = 0; i < samples; i++)
+        {
+            float angle = (360f / samples) * i;
+            float radiusT = samples == 1 ? 1f : (float)(i + 1) / samples;
+            float radius = Mathf.Lerp(openSpaceMinClearance, openSpaceSearchRadius, radiusT);
+            Vector3 offset = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
+            Vector3 candidate = destination + offset;
+
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, openSpaceSearchRadius, GetAreaMask()))
+                continue;
+
+            float score = ScoreOpenSpaceCandidate(hit.position, destination, true);
+
+            if (score < openSpaceMinClearance || score <= bestScore)
+                continue;
+
+            bestPoint = hit.position;
+            bestScore = score;
+            foundWideCandidate = true;
+        }
+
+        hasResolvedOpenSpaceDestination = true;
+        return foundWideCandidate ? bestPoint : baseHit.position;
+    }
+
+    private float ScoreOpenSpaceCandidate(Vector3 point, Vector3 requestedDestination, bool requireCompletePath)
+    {
+        if (requireCompletePath && !HasCompletePath(point))
+            return float.MinValue;
+
+        int probeCount = Mathf.Max(4, openSpaceProbeCount);
+        float totalClearance = 0f;
+        float minClearance = float.MaxValue;
+
+        for (int i = 0; i < probeCount; i++)
+        {
+            float angle = (360f / probeCount) * i;
+            Vector3 direction = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+            float probeDistance = Mathf.Max(openSpaceMinClearance, openSpaceSearchRadius);
+            Vector3 probeTarget = point + direction * probeDistance;
+            float clearance = probeDistance;
+
+            if (NavMesh.Raycast(point, probeTarget, out NavMeshHit hit, GetAreaMask()))
+            {
+                clearance = Mathf.Max(0f, Vector3.Distance(point, hit.position));
+            }
+
+            totalClearance += clearance;
+            minClearance = Mathf.Min(minClearance, clearance);
+        }
+
+        float averageClearance = totalClearance / probeCount;
+        float destinationPenalty = Vector3.Distance(point, requestedDestination) * 0.15f;
+        return (averageClearance * 0.75f) + (minClearance * 0.25f) - destinationPenalty;
+    }
+
+    private bool HasCompletePath(Vector3 destination)
+    {
+        if (agent == null || openSpacePath == null)
+            return true;
+
+        if (!agent.CalculatePath(destination, openSpacePath))
+            return false;
+
+        return openSpacePath.status == NavMeshPathStatus.PathComplete;
+    }
+
+    private int GetAreaMask()
+    {
+        return agent != null ? agent.areaMask : NavMesh.AllAreas;
     }
 
     private void RotateTowardsDirection(Vector3 direction)
@@ -804,8 +925,26 @@ public class EnemyChase : MonoBehaviour
         supportRepathInterval = enemyConfig.supportRepathInterval;
         supportPlayerFlankDistance = enemyConfig.supportPlayerFlankDistance;
         supportPlayerFlankRefreshInterval = enemyConfig.supportPlayerFlankRefreshInterval;
+        preferOpenSpaces = enemyConfig.preferOpenSpaces;
+        openSpaceSearchRadius = enemyConfig.openSpaceSearchRadius;
+        openSpaceMinClearance = enemyConfig.openSpaceMinClearance;
+        openSpaceCandidateSamples = enemyConfig.openSpaceCandidateSamples;
+        openSpaceProbeCount = enemyConfig.openSpaceProbeCount;
+        openSpaceRepathInterval = enemyConfig.openSpaceRepathInterval;
         alertChaseDuration = enemyConfig.alertChaseDuration;
         hitRecoilDistance = enemyConfig.hitRecoilDistance;
         hitRetreatDuration = enemyConfig.hitRetreatDuration;
+        NormalizeOpenSpaceSettings();
+    }
+
+    private void NormalizeOpenSpaceSettings()
+    {
+        updateRate = Mathf.Max(0.01f, updateRate);
+        destinationRefreshDistance = Mathf.Max(0.01f, destinationRefreshDistance);
+        openSpaceSearchRadius = Mathf.Max(0f, openSpaceSearchRadius);
+        openSpaceMinClearance = Mathf.Max(0.1f, openSpaceMinClearance);
+        openSpaceCandidateSamples = Mathf.Clamp(openSpaceCandidateSamples, 1, 32);
+        openSpaceProbeCount = Mathf.Clamp(openSpaceProbeCount, 4, 16);
+        openSpaceRepathInterval = Mathf.Max(0f, openSpaceRepathInterval);
     }
 }

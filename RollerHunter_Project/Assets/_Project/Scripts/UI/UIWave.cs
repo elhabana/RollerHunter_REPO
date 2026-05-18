@@ -1,8 +1,21 @@
 using TMPro;
+using System;
 using UnityEngine;
 
 public class UIWave : MonoBehaviour
 {
+    private static int visibleWavePanelCount;
+
+    public static event Action<bool> WaveVisibilityChanged;
+    public static bool IsAnyWaveVisible => visibleWavePanelCount > 0;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        visibleWavePanelCount = 0;
+        WaveVisibilityChanged = null;
+    }
+
     [Header("References")]
     [SerializeField] private GameObject root;
     [SerializeField] private GameObject panelWaveTuto;
@@ -11,6 +24,7 @@ public class UIWave : MonoBehaviour
 
     private CanvasGroup canvasGroup;
     private int lastDisplayedSeconds = int.MinValue;
+    private bool isVisible;
 
     private void Awake()
     {
@@ -89,10 +103,13 @@ public class UIWave : MonoBehaviour
             canvasGroup.alpha = visible ? 1f : 0f;
             canvasGroup.interactable = visible;
             canvasGroup.blocksRaycasts = visible;
-            return;
+        }
+        else
+        {
+            root.SetActive(visible);
         }
 
-        root.SetActive(visible);
+        UpdateVisibleState(visible);
     }
 
     private void SetTutorialVisible(bool visible)
@@ -101,5 +118,35 @@ public class UIWave : MonoBehaviour
             return;
 
         panelWaveTuto.SetActive(visible);
+    }
+
+    private void UpdateVisibleState(bool visible)
+    {
+        if (isVisible == visible)
+            return;
+
+        isVisible = visible;
+        visibleWavePanelCount = Mathf.Max(0, visibleWavePanelCount + (visible ? 1 : -1));
+        WaveVisibilityChanged?.Invoke(IsAnyWaveVisible);
+    }
+
+    private void OnDestroy()
+    {
+        ReleaseVisibleState();
+    }
+
+    private void OnDisable()
+    {
+        ReleaseVisibleState();
+    }
+
+    private void ReleaseVisibleState()
+    {
+        if (!isVisible)
+            return;
+
+        isVisible = false;
+        visibleWavePanelCount = Mathf.Max(0, visibleWavePanelCount - 1);
+        WaveVisibilityChanged?.Invoke(IsAnyWaveVisible);
     }
 }

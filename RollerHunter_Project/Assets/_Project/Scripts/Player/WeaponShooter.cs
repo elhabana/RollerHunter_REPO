@@ -51,6 +51,8 @@ public class WeaponShooter : MonoBehaviour
     [SerializeField] private float autoAimLowHealthWeight = 0.45f;
     [SerializeField] private float autoAimScreenCenterWeight = 0.15f;
     [SerializeField] private LayerMask enemyLayers;
+    [SerializeField] private bool requireAutoAimLineOfSight = true;
+    [SerializeField] private LayerMask autoAimLineOfSightLayers;
     [SerializeField] private bool showDebugShots;
 
     [Header("Enemy Alert")]
@@ -306,6 +308,9 @@ public class WeaponShooter : MonoBehaviour
             if (distanceToCamera > autoAimMaxDistance || distanceToCamera < autoAimMinDistance)
                 continue;
 
+            if (!HasLineOfSightToTarget(rootTarget, aimPoint, distanceToCamera))
+                continue;
+
             float centerOffset = Vector2.Distance(
                 viewportCenter,
                 new Vector2(viewportPoint.x, viewportPoint.y)
@@ -348,8 +353,48 @@ public class WeaponShooter : MonoBehaviour
         if (playerCamera == null)
             return true;
 
-        float distanceToCamera = Vector3.Distance(playerCamera.transform.position, GetAimPoint(target));
-        return distanceToCamera >= autoAimMinDistance;
+        Vector3 aimPoint = GetAimPoint(target);
+        float distanceToCamera = Vector3.Distance(playerCamera.transform.position, aimPoint);
+        return distanceToCamera >= autoAimMinDistance && HasLineOfSightToTarget(target, aimPoint, distanceToCamera);
+    }
+
+    private bool HasLineOfSightToTarget(Transform target, Vector3 aimPoint, float distanceToAimPoint)
+    {
+        if (!requireAutoAimLineOfSight || target == null || playerCamera == null)
+            return true;
+
+        Vector3 origin = playerCamera.transform.position;
+        Vector3 direction = aimPoint - origin;
+
+        if (direction.sqrMagnitude < 0.001f)
+            return true;
+
+        direction.Normalize();
+        int lineOfSightMask = autoAimLineOfSightLayers.value != 0 ? autoAimLineOfSightLayers.value : hitLayers.value;
+
+        if (lineOfSightMask == 0)
+        {
+            lineOfSightMask = Physics.DefaultRaycastLayers;
+        }
+
+        if (!Physics.Raycast(origin, direction, out RaycastHit hit, distanceToAimPoint, lineOfSightMask, QueryTriggerInteraction.Ignore))
+            return true;
+
+        return IsColliderPartOfTarget(hit.collider, target);
+    }
+
+    private bool IsColliderPartOfTarget(Collider sourceCollider, Transform target)
+    {
+        if (sourceCollider == null || target == null)
+            return false;
+
+        Transform hitTransform = sourceCollider.transform;
+
+        if (hitTransform == target || hitTransform.IsChildOf(target))
+            return true;
+
+        Transform resolvedRoot = ResolveTargetRoot(sourceCollider);
+        return resolvedRoot == target || (resolvedRoot != null && resolvedRoot.IsChildOf(target));
     }
 
     private float GetTargetHealthRatio(Transform target)
