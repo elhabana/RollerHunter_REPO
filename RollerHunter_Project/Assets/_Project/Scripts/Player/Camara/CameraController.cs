@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class CameraController : MonoBehaviour
 {
+    private const float MinMouseSensitivity = 1f;
+    private const float MaxMouseSensitivity = 200f;
+
     public static bool CaptureMouseOnNextSceneLoad { get; set; }
     public static bool HideMouseOnNextSceneLoad { get; set; }
 
@@ -16,7 +19,7 @@ public class CameraController : MonoBehaviour
     [SerializeField] private float autoAimFollowSpeedMultiplier = 3f;
 
     [Header("Rotation")]
-    [SerializeField] private float mouseSensitivity = 120f;
+    [SerializeField] [Range(MinMouseSensitivity, MaxMouseSensitivity)] private float mouseSensitivity = 70f;
     [SerializeField] private float minPitch = -20f;
     [SerializeField] private float maxPitch = 60f;
     [SerializeField] private float autoAimRotationSpeed = 10f;
@@ -109,6 +112,7 @@ public class CameraController : MonoBehaviour
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
+        mouseSensitivity = Mathf.Clamp(mouseSensitivity, MinMouseSensitivity, MaxMouseSensitivity);
     }
 
     private void LateUpdate()

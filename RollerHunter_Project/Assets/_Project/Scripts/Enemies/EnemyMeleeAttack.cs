@@ -7,6 +7,7 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
     [SerializeField] private float damage = 18f;
     [SerializeField] private float attackRate = 1f;
     [SerializeField] private float damageDelay = 0.35f;
+    [SerializeField] [Min(0.1f)] private float buildingAttackRange = 2.4f;
     [SerializeField] private EnemyChase enemyChase;
     [SerializeField] private EnemyAnimationController animationController;
 
@@ -18,6 +19,8 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
     private float baseDamage;
     private float baseAttackRate;
     private Coroutine pendingAttack;
+    private DefendableBuilding cachedBuildingForColliders;
+    private Collider[] cachedBuildingColliders;
 
     private void Awake()
     {
@@ -99,21 +102,12 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
 
     private void OnTriggerEnter(Collider other)
     {
-        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+        TrySetTriggerTarget(other);
+    }
 
-        if (playerHealth != null)
-        {
-            currentPlayerTarget = playerHealth;
-            return;
-        }
-
-        DefendableBuilding assignedBuilding = enemyChase != null ? enemyChase.GetTargetBuilding() : null;
-        DefendableBuilding building = other.GetComponentInParent<DefendableBuilding>();
-
-        if (assignedBuilding != null && building == assignedBuilding)
-        {
-            currentBuildingTarget = building;
-        }
+    private void OnTriggerStay(Collider other)
+    {
+        TrySetTriggerTarget(other);
     }
 
     private void OnTriggerExit(Collider other)
@@ -134,8 +128,38 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
         }
     }
 
+    private void TrySetTriggerTarget(Collider other)
+    {
+        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+
+        if (playerHealth != null)
+        {
+            if (!playerHealth.IsDead)
+            {
+                currentPlayerTarget = playerHealth;
+            }
+
+            return;
+        }
+
+        DefendableBuilding assignedBuilding = enemyChase != null ? enemyChase.GetTargetBuilding() : null;
+        DefendableBuilding building = other.GetComponentInParent<DefendableBuilding>();
+
+        if (assignedBuilding != null && building == assignedBuilding)
+        {
+            currentBuildingTarget = building;
+        }
+    }
+
     private IDamageable ResolveCurrentTarget()
     {
+        if (enemyChase != null && enemyChase.IsReturningToSpawn)
+        {
+            currentPlayerTarget = null;
+            currentBuildingTarget = null;
+            return null;
+        }
+
         if (currentPlayerTarget != null)
         {
             if (currentPlayerTarget.IsDead)
@@ -148,9 +172,13 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
             }
         }
 
+        DefendableBuilding assignedBuilding = enemyChase != null ? enemyChase.GetTargetBuilding() : null;
+
         if (currentBuildingTarget != null)
         {
-            if (currentBuildingTarget.IsDestroyed)
+            if (currentBuildingTarget.IsDestroyed ||
+                (enemyChase != null && currentBuildingTarget != assignedBuilding) ||
+                !IsBuildingInAttackRange(currentBuildingTarget))
             {
                 currentBuildingTarget = null;
             }
@@ -160,7 +188,85 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
             }
         }
 
+        if (assignedBuilding != null &&
+            !assignedBuilding.IsDestroyed &&
+            IsBuildingInAttackRange(assignedBuilding))
+        {
+            currentBuildingTarget = assignedBuilding;
+            return currentBuildingTarget;
+        }
+
         return null;
+    }
+
+    private bool IsBuildingInAttackRange(DefendableBuilding building)
+    {
+        if (building == null)
+            return false;
+
+        RefreshBuildingColliderCache(building);
+
+        Vector3 attackOrigin = transform.position;
+        float sqrAttackRange = buildingAttackRange * buildingAttackRange;
+        bool hasUsableCollider = false;
+
+        if (cachedBuildingColliders != null)
+        {
+            for (int i = 0; i < cachedBuildingColliders.Length; i++)
+            {
+                Collider buildingCollider = cachedBuildingColliders[i];
+
+                if (buildingCollider == null || !buildingCollider.enabled || !buildingCollider.gameObject.activeInHierarchy)
+                    continue;
+
+                hasUsableCollider = true;
+                Vector3 closestPoint = GetSafeClosestPoint(buildingCollider, attackOrigin);
+                Vector3 planarOffset = closestPoint - attackOrigin;
+                planarOffset.y = 0f;
+
+                if (planarOffset.sqrMagnitude <= sqrAttackRange)
+                    return true;
+            }
+        }
+
+        if (hasUsableCollider)
+            return false;
+
+        Vector3 fallbackOffset = building.transform.position - attackOrigin;
+        fallbackOffset.y = 0f;
+        return fallbackOffset.sqrMagnitude <= sqrAttackRange;
+    }
+
+    private Vector3 GetSafeClosestPoint(Collider targetCollider, Vector3 attackOrigin)
+    {
+        if (CanUsePreciseClosestPoint(targetCollider))
+        {
+            return targetCollider.ClosestPoint(attackOrigin);
+        }
+
+        return targetCollider.bounds.ClosestPoint(attackOrigin);
+    }
+
+    private bool CanUsePreciseClosestPoint(Collider targetCollider)
+    {
+        if (targetCollider is BoxCollider ||
+            targetCollider is SphereCollider ||
+            targetCollider is CapsuleCollider)
+        {
+            return true;
+        }
+
+        MeshCollider meshCollider = targetCollider as MeshCollider;
+        return meshCollider != null && meshCollider.convex;
+    }
+
+    private void RefreshBuildingColliderCache(DefendableBuilding building)
+    {
+        if (building == cachedBuildingForColliders && cachedBuildingColliders != null)
+            return;
+
+        cachedBuildingForColliders = building;
+        cachedBuildingColliders = building != null ? building.GetComponentsInChildren<Collider>() : null;
     }
 
     private IEnumerator ApplyDamageAfterDelay(IDamageable target)
@@ -188,10 +294,20 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
 
         currentPlayerTarget = null;
         currentBuildingTarget = null;
+        cachedBuildingForColliders = null;
+        cachedBuildingColliders = null;
         nextAttackTime = 0f;
         appliedDifficultyDamageMultiplier = 1f;
         appliedDifficultyAttackCooldownMultiplier = 1f;
         damage = baseDamage > 0f ? baseDamage : damage;
         attackRate = baseAttackRate > 0f ? baseAttackRate : attackRate;
+    }
+
+    private void OnValidate()
+    {
+        damage = Mathf.Max(0f, damage);
+        attackRate = Mathf.Max(0.05f, attackRate);
+        damageDelay = Mathf.Max(0f, damageDelay);
+        buildingAttackRange = Mathf.Max(0.1f, buildingAttackRange);
     }
 }

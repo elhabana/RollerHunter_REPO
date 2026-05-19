@@ -59,14 +59,6 @@ public class WaveSpawner : MonoBehaviour
     [SerializeField] private int activeTargetsPerWave = 2;
     [SerializeField] private int extraEnemiesPerDestroyedBuilding = 0;
 
-    [Header("Enemy Tactics")]
-    [SerializeField] private Vector2Int assaultGroupSizeRange = new Vector2Int(3, 5);
-    [SerializeField] private float supportPointDistanceFromTarget = 8f;
-    [SerializeField] private float supportPointRandomOffset = 3f;
-    [SerializeField] private float destroyedBuildingAvoidanceRadius = 10f;
-    [SerializeField] private float assaultSurroundRadius = 4f;
-    [SerializeField] private float assaultPointRandomOffset = 18f;
-
     [Header("Presentation")]
     [SerializeField] private EnemySpawnFeedback spawnFeedback;
 
@@ -92,7 +84,6 @@ public class WaveSpawner : MonoBehaviour
     private Coroutine activeWaveCoroutine;
     private WaveEnemyRoster enemyRoster;
     private WaveExecutionCoordinator executionCoordinator;
-    private WaveFormationPlanner formationPlanner;
     private WaveObjectiveDirector objectiveDirector;
     private WaveProgressionCoordinator progressionCoordinator;
     private WaveStartupCoordinator startupCoordinator;
@@ -101,7 +92,6 @@ public class WaveSpawner : MonoBehaviour
     private bool playerWasKilled;
     private int activeWaveNumber;
     private Wave activeWave;
-    private readonly List<EnemyChase> formationChasesBuffer = new List<EnemyChase>(64);
 
     private void Awake()
     {
@@ -240,23 +230,13 @@ public class WaveSpawner : MonoBehaviour
                 objectiveDirector.SetActiveTargetBuilding(nextTargetBuilding);
                 objectiveDirector.ShowActiveTargets();
                 enemyRoster?.AssignTargetBuildingToAliveEnemies(nextTargetBuilding);
-                RefreshEnemyFormation();
                 return;
             }
 
             executionCoordinator.CancelActiveWaveState();
             objectiveDirector.HideObjective();
             enemyRoster?.AssignTargetBuildingToAliveEnemies(null);
-
-            if (playerWasKilled)
-            {
-                enemyRoster?.SendAliveEnemiesToSpawnAndDespawn(spawnPoints, spawnFeedback);
-            }
-            else
-            {
-                enemyRoster?.SendAliveEnemiesToControlledIdle(formationPlanner, destroyedBuilding);
-                enemyRoster?.PlayVictoryFlexForAliveEnemies();
-            }
+            enemyRoster?.SendAliveEnemiesToSpawnAndDespawn(spawnPoints, spawnFeedback);
 
             if (activeWaveCoroutine != null)
             {
@@ -275,7 +255,6 @@ public class WaveSpawner : MonoBehaviour
         executionCoordinator.AddPendingSpawns(extraSpawnsForDestroyedTarget);
         objectiveDirector.ShowActiveTargets();
         objectiveDirector.ReassignAliveEnemiesAcrossActiveTargets(enemyRoster);
-        RefreshEnemyFormation();
     }
 
     private IEnumerator StartupWarmupCoroutine()
@@ -300,15 +279,6 @@ public class WaveSpawner : MonoBehaviour
             yield break;
 
         yield return startupCoordinator.PreloadUpcomingContent(startIndex);
-    }
-
-    private void RefreshEnemyFormation()
-    {
-        if (formationPlanner == null || objectiveDirector == null || enemyRoster == null)
-            return;
-
-        enemyRoster.CopyAliveEnemyChasesTo(formationChasesBuffer);
-        formationPlanner.AssignFormation(formationChasesBuffer, objectiveDirector.ActiveTargetBuildings);
     }
 
     private void OnValidate()
@@ -515,7 +485,6 @@ public class WaveSpawner : MonoBehaviour
 
     private void RebuildStaticCoordinators()
     {
-        RebuildFormationPlanner();
         RebuildObjectiveDirector();
         RebuildProgressionCoordinator();
     }
@@ -530,12 +499,10 @@ public class WaveSpawner : MonoBehaviour
     {
         if (enemyRoster != null)
         {
-            enemyRoster.RosterChanged -= RefreshEnemyFormation;
             enemyRoster.Clear();
         }
 
         enemyRoster = new WaveEnemyRoster();
-        enemyRoster.RosterChanged += RefreshEnemyFormation;
     }
 
     private void RebuildExecutionCoordinator()
@@ -550,19 +517,6 @@ public class WaveSpawner : MonoBehaviour
             activeTargetsPerWave,
             maxAliveEnemies,
             HandleBeforeMusicChange
-        );
-    }
-
-    private void RebuildFormationPlanner()
-    {
-        formationPlanner = new WaveFormationPlanner(
-            defendableBuildings,
-            assaultGroupSizeRange,
-            supportPointDistanceFromTarget,
-            supportPointRandomOffset,
-            destroyedBuildingAvoidanceRadius,
-            assaultSurroundRadius,
-            assaultPointRandomOffset
         );
     }
 

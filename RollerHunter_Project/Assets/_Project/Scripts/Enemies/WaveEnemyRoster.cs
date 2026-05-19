@@ -1,13 +1,11 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public sealed class WaveEnemyRoster
 {
     private readonly List<EnemyHealth> aliveEnemies = new List<EnemyHealth>();
     private readonly List<EnemyChase> aliveEnemyChases = new List<EnemyChase>();
-
-    public event Action RosterChanged;
 
     public IReadOnlyList<EnemyChase> AliveEnemyChases => aliveEnemyChases;
 
@@ -20,8 +18,6 @@ public sealed class WaveEnemyRoster
         {
             aliveEnemyChases.Add(enemyChase);
         }
-
-        RosterChanged?.Invoke();
     }
 
     public void RegisterSpawnedEnemyHealth(EnemyHealth enemyHealth)
@@ -45,20 +41,6 @@ public sealed class WaveEnemyRoster
         return aliveEnemies.Count;
     }
 
-    public void CopyAliveEnemyChasesTo(List<EnemyChase> results)
-    {
-        if (results == null)
-            return;
-
-        results.Clear();
-        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
-
-        for (int i = 0; i < aliveEnemyChases.Count; i++)
-        {
-            results.Add(aliveEnemyChases[i]);
-        }
-    }
-
     public void AssignTargetBuildingToAliveEnemies(DefendableBuilding building)
     {
         aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
@@ -67,8 +49,6 @@ public sealed class WaveEnemyRoster
         {
             aliveEnemyChases[i].SetTargetBuilding(building);
         }
-
-        RosterChanged?.Invoke();
     }
 
     public void AssignTargetBuildingsToAliveEnemies(IReadOnlyList<DefendableBuilding> buildings)
@@ -93,34 +73,6 @@ public sealed class WaveEnemyRoster
             DefendableBuilding building = buildings[assignedTargetIndex % buildings.Count];
             assignedTargetIndex++;
             chase.SetTargetBuilding(building);
-        }
-
-        RosterChanged?.Invoke();
-    }
-
-    public void SendAliveEnemiesToControlledIdle(WaveFormationPlanner formationPlanner, DefendableBuilding destroyedBuilding)
-    {
-        if (formationPlanner == null || destroyedBuilding == null)
-            return;
-
-        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
-        formationPlanner.SendToControlledIdle(aliveEnemyChases, destroyedBuilding.transform.position);
-    }
-
-    public void PlayVictoryFlexForAliveEnemies()
-    {
-        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
-
-        for (int i = 0; i < aliveEnemyChases.Count; i++)
-        {
-            EnemyAnimationController animationController = aliveEnemyChases[i].GetComponentInChildren<EnemyAnimationController>();
-
-            if (animationController == null)
-            {
-                animationController = aliveEnemyChases[i].GetComponentInParent<EnemyAnimationController>();
-            }
-
-            animationController?.PlayFlex();
         }
     }
 
@@ -148,6 +100,16 @@ public sealed class WaveEnemyRoster
 
             Vector2 randomOffset = UnityEngine.Random.insideUnitCircle * 3f;
             Vector3 destination = spawnPoint.transform.position + new Vector3(randomOffset.x, 0f, randomOffset.y);
+
+            if (NavMesh.SamplePosition(destination, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+            {
+                destination = hit.position;
+            }
+            else if (NavMesh.SamplePosition(spawnPoint.transform.position, out hit, 5f, NavMesh.AllAreas))
+            {
+                destination = hit.position;
+            }
+
             enemyChase.BeginReturnToSpawnAndDespawn(destination, spawnPoint, spawnFeedback);
         }
     }
@@ -164,7 +126,6 @@ public sealed class WaveEnemyRoster
 
         aliveEnemies.Clear();
         aliveEnemyChases.Clear();
-        RosterChanged?.Invoke();
     }
 
     private void HandleEnemyDied(EnemyHealth enemy)
@@ -186,7 +147,5 @@ public sealed class WaveEnemyRoster
         {
             aliveEnemyChases.Remove(enemyChase);
         }
-
-        RosterChanged?.Invoke();
     }
 }

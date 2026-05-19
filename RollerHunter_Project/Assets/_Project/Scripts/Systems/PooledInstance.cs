@@ -14,8 +14,10 @@ public class PooledInstance : MonoBehaviour
     private GameObject sourcePrefab;
     private Coroutine releaseCoroutine;
     private readonly List<IPooledObjectLifecycle> lifecycleComponents = new List<IPooledObjectLifecycle>(8);
+    private bool isInPool;
 
     public GameObject SourcePrefab => sourcePrefab;
+    public bool IsInPool => isInPool;
 
     public void Initialize(RuntimePrefabPool poolOwner, GameObject prefab)
     {
@@ -25,6 +27,7 @@ public class PooledInstance : MonoBehaviour
 
     public void OnSpawned()
     {
+        isInPool = false;
         CancelScheduledRelease();
         NotifySpawnedFromPool();
     }
@@ -32,6 +35,23 @@ public class PooledInstance : MonoBehaviour
     public void OnBeforeReleased()
     {
         NotifyReleasedToPool();
+    }
+
+    public bool TryBeginRelease()
+    {
+        CancelScheduledRelease();
+
+        if (isInPool)
+            return false;
+
+        isInPool = true;
+        return true;
+    }
+
+    public void MarkStoredInPool()
+    {
+        CancelScheduledRelease();
+        isInPool = true;
     }
 
     public void ScheduleRelease(float delay)
@@ -58,6 +78,9 @@ public class PooledInstance : MonoBehaviour
 
     public void ReleaseNow()
     {
+        if (isInPool)
+            return;
+
         CancelScheduledRelease();
 
         if (owner != null)

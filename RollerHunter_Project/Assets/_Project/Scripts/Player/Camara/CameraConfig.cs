@@ -3,13 +3,16 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "CameraConfig", menuName = "Roller Hunter/Configs/Camera Config")]
 public class CameraConfig : ScriptableObject
 {
+    private const float MinMouseSensitivity = 1f;
+    private const float MaxMouseSensitivity = 200f;
+
     [Header("Follow")]
     public float followSpeed = 10f;
     public bool snapFollowDuringAutoAim = true;
     public float autoAimFollowSpeedMultiplier = 3f;
 
     [Header("Rotation")]
-    public float mouseSensitivity = 120f;
+    [Range(MinMouseSensitivity, MaxMouseSensitivity)] public float mouseSensitivity = 70f;
     public float minPitch = -20f;
     public float maxPitch = 60f;
     public float autoAimRotationSpeed = 10f;
@@ -35,4 +38,9 @@ public class CameraConfig : ScriptableObject
     public float speedFovMaxSpeed = 24f;
     public float speedFovBonus = 8f;
     public float speedFovSmoothSpeed = 6f;
+
+    private void OnValidate()
+    {
+        mouseSensitivity = Mathf.Clamp(mouseSensitivity, MinMouseSensitivity, MaxMouseSensitivity);
+    }
 }

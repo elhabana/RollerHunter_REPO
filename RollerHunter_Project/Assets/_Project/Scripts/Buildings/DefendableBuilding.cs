@@ -23,6 +23,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
     [SerializeField] private GameObject destroyedStateVfxObject;
     [SerializeField] private AudioSource audioSource;
     [SerializeField] private AudioClip destroySound;
+    [SerializeField] [Range(0f, 1f)] private float destroySoundVolume = 1f;
 
     public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? gameObject.name : displayName;
     public float MaxHealth => maxHealth;
@@ -149,6 +150,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
             return;
 
         audioSource.loop = true;
+        audioSource.volume = destroySoundVolume;
 
         if (audioSource.clip != destroySound)
         {
@@ -181,6 +183,7 @@ public class DefendableBuilding : MonoBehaviour, IDamageable
     {
         maxHealth = Mathf.Max(1f, maxHealth);
         markerPulseSpeed = Mathf.Max(0.01f, markerPulseSpeed);
+        destroySoundVolume = Mathf.Clamp01(destroySoundVolume);
 
         if (!Application.isPlaying)
         {

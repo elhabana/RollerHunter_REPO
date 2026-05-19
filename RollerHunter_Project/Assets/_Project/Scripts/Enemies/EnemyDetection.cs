@@ -16,12 +16,12 @@ public class EnemyDetection : MonoBehaviour, IPooledObjectLifecycle
 
     private void OnTriggerEnter(Collider other)
     {
-        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+        TrySetCurrentTarget(other);
+    }
 
-        if (playerHealth != null)
-        {
-            CurrentTarget = playerHealth;
-        }
+    private void OnTriggerStay(Collider other)
+    {
+        TrySetCurrentTarget(other);
     }
 
     private void OnTriggerExit(Collider other)
@@ -31,6 +31,16 @@ public class EnemyDetection : MonoBehaviour, IPooledObjectLifecycle
         if (playerHealth != null && playerHealth == CurrentTarget)
         {
             CurrentTarget = null;
+        }
+    }
+
+    private void TrySetCurrentTarget(Collider other)
+    {
+        PlayerHealth playerHealth = other.GetComponentInParent<PlayerHealth>();
+
+        if (playerHealth != null && !playerHealth.IsDead)
+        {
+            CurrentTarget = playerHealth;
         }
     }
 }

@@ -5,10 +5,13 @@ using UnityEngine;
 
 public class RuntimePrefabPool : MonoBehaviour
 {
+    private const int MaxStoredInstancesPerPrefab = 64;
+
     private static RuntimePrefabPool instance;
 
     private readonly Dictionary<GameObject, Queue<PooledInstance>> pools = new Dictionary<GameObject, Queue<PooledInstance>>();
     private readonly Dictionary<GameObject, Transform> poolRoots = new Dictionary<GameObject, Transform>();
+    private readonly HashSet<PooledInstance> compactBuffer = new HashSet<PooledInstance>();
 
     public static RuntimePrefabPool Instance
     {
@@ -62,10 +65,23 @@ public class RuntimePrefabPool : MonoBehaviour
         GameObject prefab = pooledInstance.SourcePrefab;
         Queue<PooledInstance> pool = GetOrCreatePool(prefab);
 
+        if (!pooledInstance.TryBeginRelease())
+            return;
+
         pooledInstance.OnBeforeReleased();
         RuntimeVfxUtility.PrepareForPool(pooledInstance.gameObject);
+
+        CompactPool(pool);
+
+        if (pool.Count >= MaxStoredInstancesPerPrefab)
+        {
+            Destroy(pooledInstance.gameObject);
+            return;
+        }
+
         pooledInstance.transform.SetParent(GetOrCreatePoolRoot(prefab), false);
         pooledInstance.gameObject.SetActive(false);
+        pooledInstance.MarkStoredInPool();
         pool.Enqueue(pooledInstance);
     }
 
@@ -76,7 +92,12 @@ public class RuntimePrefabPool : MonoBehaviour
 
         while (pool.Count > 0 && pooledInstance == null)
         {
-            pooledInstance = pool.Dequeue();
+            PooledInstance candidate = pool.Dequeue();
+
+            if (candidate == null || candidate.gameObject.activeInHierarchy)
+                continue;
+
+            pooledInstance = candidate;
         }
 
         if (pooledInstance == null)
@@ -103,8 +124,10 @@ public class RuntimePrefabPool : MonoBehaviour
     private void WarmupInternal(GameObject prefab, int count)
     {
         Queue<PooledInstance> pool = GetOrCreatePool(prefab);
+        int targetCount = Mathf.Min(Mathf.Max(0, count), MaxStoredInstancesPerPrefab);
+        CompactPool(pool);
 
-        while (pool.Count < count)
+        while (pool.Count < targetCount)
         {
             pool.Enqueue(CreatePooledInstance(prefab));
         }
@@ -113,8 +136,9 @@ public class RuntimePrefabPool : MonoBehaviour
     private IEnumerator WarmupInternalAsync(GameObject prefab, int count, int budgetPerFrame, Action<int, int> onProgress)
     {
         Queue<PooledInstance> pool = GetOrCreatePool(prefab);
-        int targetCount = Mathf.Max(0, count);
+        int targetCount = Mathf.Min(Mathf.Max(0, count), MaxStoredInstancesPerPrefab);
         int frameBudget = Mathf.Max(1, budgetPerFrame);
+        CompactPool(pool);
 
         onProgress?.Invoke(Mathf.Min(pool.Count, targetCount), targetCount);
 
@@ -151,12 +175,14 @@ public class RuntimePrefabPool : MonoBehaviour
         RuntimeVfxUtility.PrepareForPool(instanceObject);
         pooledInstance.transform.SetParent(GetOrCreatePoolRoot(prefab), false);
         pooledInstance.gameObject.SetActive(false);
+        pooledInstance.MarkStoredInPool();
         return pooledInstance;
     }
 
     private int GetAvailableCountInternal(GameObject prefab)
     {
         Queue<PooledInstance> pool = GetOrCreatePool(prefab);
+        CompactPool(pool);
         return pool.Count;
     }
 
@@ -182,5 +208,30 @@ public class RuntimePrefabPool : MonoBehaviour
         }
 
         return poolRoot;
+    }
+
+    private void CompactPool(Queue<PooledInstance> pool)
+    {
+        if (pool == null || pool.Count == 0)
+            return;
+
+        compactBuffer.Clear();
+        int queuedCount = pool.Count;
+
+        for (int i = 0; i < queuedCount; i++)
+        {
+            PooledInstance pooledInstance = pool.Dequeue();
+
+            if (pooledInstance == null || pooledInstance.gameObject.activeInHierarchy)
+                continue;
+
+            if (!compactBuffer.Add(pooledInstance))
+                continue;
+
+            pooledInstance.MarkStoredInPool();
+            pool.Enqueue(pooledInstance);
+        }
+
+        compactBuffer.Clear();
     }
 }
