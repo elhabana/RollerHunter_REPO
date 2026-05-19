@@ -1,13 +1,20 @@
 using System;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Rendering;
 
-public class EnemyHealth : MonoBehaviour, IDamageable
+public class EnemyHealth : MonoBehaviour, IDamageable, IPooledObjectLifecycle
 {
+    private const float MaxRuntimeDeathReleaseDelay = 2f;
+
     [Header("Health")]
     [SerializeField] private float maxHealth = 30f;
-    [SerializeField] private float deathDestroyDelay = 4.8f;
+    [SerializeField] private float deathDestroyDelay = 2f;
     [SerializeField] private EnemyConfig enemyConfig;
+
+    [Header("Runtime Optimization")]
+    [SerializeField] private bool disableRuntimeShadows = true;
+    [SerializeField] private bool cullOffscreenAnimators = true;
 
     public float CurrentHealth { get; private set; }
     public float MaxHealth => maxHealth;
@@ -17,17 +24,42 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public event Action OnDamaged;
     public event Action<EnemyHealth> OnEnemyDied;
 
+    private float baseMaxHealth;
     private float appliedDifficultyHealthMultiplier = 1f;
+    private bool appliedRuntimeRenderingOptimizations;
 
     private void Awake()
     {
         ApplyConfigIfAssigned();
-        CurrentHealth = maxHealth;
+        NormalizeSettings();
+        baseMaxHealth = maxHealth;
+        ResetRuntimeHealth();
+        ApplyRuntimeRenderingOptimizations(ResolveOwningEnemyObject());
 
         if (GetComponent<EnemyHealthBarUI>() == null)
         {
             gameObject.AddComponent<EnemyHealthBarUI>();
         }
+    }
+
+    public void OnSpawnedFromPool()
+    {
+        ApplyConfigIfAssigned();
+        NormalizeSettings();
+
+        if (enemyConfig != null || baseMaxHealth <= 0f)
+        {
+            baseMaxHealth = maxHealth;
+        }
+
+        ResetRuntimeHealth();
+        EnableGameplayComponents(ResolveOwningEnemyObject());
+        ApplyRuntimeRenderingOptimizations(ResolveOwningEnemyObject());
+    }
+
+    public void OnReleasedToPool()
+    {
+        ResetRuntimeHealth();
     }
 
     public void TakeDamage(float amount)
@@ -77,13 +109,23 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         if (owningEnemyObject != null)
         {
             DisableGameplayBeforeDestroy(owningEnemyObject);
-            Destroy(owningEnemyObject, deathDestroyDelay);
+
+            PooledInstance pooledInstance = owningEnemyObject.GetComponent<PooledInstance>();
+            if (pooledInstance != null)
+            {
+                pooledInstance.ScheduleRelease(Mathf.Min(deathDestroyDelay, MaxRuntimeDeathReleaseDelay));
+            }
+            else
+            {
+                Destroy(owningEnemyObject, Mathf.Min(deathDestroyDelay, MaxRuntimeDeathReleaseDelay));
+            }
         }
     }
 
     private void OnValidate()
     {
         ApplyConfigIfAssigned();
+        NormalizeSettings();
     }
 
     private void ApplyConfigIfAssigned()
@@ -92,6 +134,21 @@ public class EnemyHealth : MonoBehaviour, IDamageable
             return;
 
         maxHealth = enemyConfig.maxHealth;
+    }
+
+    private void NormalizeSettings()
+    {
+        maxHealth = Mathf.Max(1f, maxHealth);
+        deathDestroyDelay = Mathf.Clamp(deathDestroyDelay, 0f, MaxRuntimeDeathReleaseDelay);
+    }
+
+    private void ResetRuntimeHealth()
+    {
+        maxHealth = Mathf.Max(1f, baseMaxHealth > 0f ? baseMaxHealth : maxHealth);
+        appliedDifficultyHealthMultiplier = 1f;
+        CurrentHealth = maxHealth;
+        IsDead = false;
+        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
     }
 
     private GameObject ResolveOwningEnemyObject()
@@ -141,5 +198,72 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         {
             colliders[i].enabled = false;
         }
+    }
+
+    private void EnableGameplayComponents(GameObject owningEnemyObject)
+    {
+        if (owningEnemyObject == null)
+            return;
+
+        Collider[] colliders = owningEnemyObject.GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < colliders.Length; i++)
+        {
+            colliders[i].enabled = true;
+        }
+
+        NavMeshAgent[] agents = owningEnemyObject.GetComponentsInChildren<NavMeshAgent>(true);
+        for (int i = 0; i < agents.Length; i++)
+        {
+            agents[i].enabled = true;
+
+            if (agents[i].isOnNavMesh)
+            {
+                agents[i].ResetPath();
+            }
+        }
+
+        EnemyDetection[] detections = owningEnemyObject.GetComponentsInChildren<EnemyDetection>(true);
+        for (int i = 0; i < detections.Length; i++)
+        {
+            detections[i].enabled = true;
+        }
+
+        EnemyMeleeAttack[] attacks = owningEnemyObject.GetComponentsInChildren<EnemyMeleeAttack>(true);
+        for (int i = 0; i < attacks.Length; i++)
+        {
+            attacks[i].enabled = true;
+        }
+
+        EnemyChase[] chases = owningEnemyObject.GetComponentsInChildren<EnemyChase>(true);
+        for (int i = 0; i < chases.Length; i++)
+        {
+            chases[i].enabled = true;
+        }
+    }
+
+    private void ApplyRuntimeRenderingOptimizations(GameObject owningEnemyObject)
+    {
+        if (owningEnemyObject == null || appliedRuntimeRenderingOptimizations)
+            return;
+
+        if (disableRuntimeShadows)
+        {
+            Renderer[] renderers = owningEnemyObject.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                renderers[i].shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        if (cullOffscreenAnimators)
+        {
+            Animator[] animators = owningEnemyObject.GetComponentsInChildren<Animator>(true);
+            for (int i = 0; i < animators.Length; i++)
+            {
+                animators[i].cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            }
+        }
+
+        appliedRuntimeRenderingOptimizations = true;
     }
 }

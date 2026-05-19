@@ -12,6 +12,7 @@ public sealed class WaveExecutionCoordinator
     private readonly MainMenuMusicPlayer musicPlayer;
     private readonly float roundMusicVolume;
     private readonly int activeTargetsPerWave;
+    private readonly int maxAliveEnemies;
     private readonly Func<AudioClip, int, IEnumerator> beforeMusicChange;
 
     public WaveExecutionCoordinator(
@@ -22,6 +23,7 @@ public sealed class WaveExecutionCoordinator
         MainMenuMusicPlayer musicPlayer,
         float roundMusicVolume,
         int activeTargetsPerWave,
+        int maxAliveEnemies,
         Func<AudioClip, int, IEnumerator> beforeMusicChange)
     {
         this.spawnPoints = spawnPoints;
@@ -31,6 +33,7 @@ public sealed class WaveExecutionCoordinator
         this.musicPlayer = musicPlayer;
         this.roundMusicVolume = roundMusicVolume;
         this.activeTargetsPerWave = Mathf.Max(1, activeTargetsPerWave);
+        this.maxAliveEnemies = Mathf.Max(1, maxAliveEnemies);
         this.beforeMusicChange = beforeMusicChange;
     }
 
@@ -132,6 +135,13 @@ public sealed class WaveExecutionCoordinator
         while (PendingSpawnsInCurrentWave > 0 || getAliveEnemyCount() > 0)
         {
             if (PendingSpawnsInCurrentWave <= 0)
+            {
+                yield return null;
+                continue;
+            }
+
+            int aliveEnemyCount = getAliveEnemyCount != null ? getAliveEnemyCount() : 0;
+            if (aliveEnemyCount >= maxAliveEnemies)
             {
                 yield return null;
                 continue;

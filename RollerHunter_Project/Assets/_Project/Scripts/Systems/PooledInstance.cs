@@ -1,11 +1,19 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+
+public interface IPooledObjectLifecycle
+{
+    void OnSpawnedFromPool();
+    void OnReleasedToPool();
+}
 
 public class PooledInstance : MonoBehaviour
 {
     private RuntimePrefabPool owner;
     private GameObject sourcePrefab;
     private Coroutine releaseCoroutine;
+    private readonly List<IPooledObjectLifecycle> lifecycleComponents = new List<IPooledObjectLifecycle>(8);
 
     public GameObject SourcePrefab => sourcePrefab;
 
@@ -18,6 +26,12 @@ public class PooledInstance : MonoBehaviour
     public void OnSpawned()
     {
         CancelScheduledRelease();
+        NotifySpawnedFromPool();
+    }
+
+    public void OnBeforeReleased()
+    {
+        NotifyReleasedToPool();
     }
 
     public void ScheduleRelease(float delay)
@@ -60,5 +74,31 @@ public class PooledInstance : MonoBehaviour
         yield return new WaitForSeconds(delay);
         releaseCoroutine = null;
         ReleaseNow();
+    }
+
+    private void NotifySpawnedFromPool()
+    {
+        lifecycleComponents.Clear();
+        GetComponentsInChildren(true, lifecycleComponents);
+
+        for (int i = 0; i < lifecycleComponents.Count; i++)
+        {
+            lifecycleComponents[i]?.OnSpawnedFromPool();
+        }
+
+        lifecycleComponents.Clear();
+    }
+
+    private void NotifyReleasedToPool()
+    {
+        lifecycleComponents.Clear();
+        GetComponentsInChildren(true, lifecycleComponents);
+
+        for (int i = 0; i < lifecycleComponents.Count; i++)
+        {
+            lifecycleComponents[i]?.OnReleasedToPool();
+        }
+
+        lifecycleComponents.Clear();
     }
 }

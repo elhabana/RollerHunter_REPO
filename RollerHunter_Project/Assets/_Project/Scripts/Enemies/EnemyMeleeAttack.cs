@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-public class EnemyMeleeAttack : MonoBehaviour
+public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
 {
     [Header("Attack")]
     [SerializeField] private float damage = 18f;
@@ -15,10 +15,15 @@ public class EnemyMeleeAttack : MonoBehaviour
     private float nextAttackTime;
     private float appliedDifficultyDamageMultiplier = 1f;
     private float appliedDifficultyAttackCooldownMultiplier = 1f;
+    private float baseDamage;
+    private float baseAttackRate;
     private Coroutine pendingAttack;
 
     private void Awake()
     {
+        baseDamage = damage;
+        baseAttackRate = attackRate;
+
         if (enemyChase == null)
         {
             enemyChase = GetComponentInParent<EnemyChase>();
@@ -37,6 +42,16 @@ public class EnemyMeleeAttack : MonoBehaviour
 
         StopCoroutine(pendingAttack);
         pendingAttack = null;
+    }
+
+    public void OnSpawnedFromPool()
+    {
+        ResetRuntimeState();
+    }
+
+    public void OnReleasedToPool()
+    {
+        ResetRuntimeState();
     }
 
     private void Update()
@@ -161,5 +176,22 @@ public class EnemyMeleeAttack : MonoBehaviour
             yield break;
 
         target.TakeDamage(damage);
+    }
+
+    private void ResetRuntimeState()
+    {
+        if (pendingAttack != null)
+        {
+            StopCoroutine(pendingAttack);
+            pendingAttack = null;
+        }
+
+        currentPlayerTarget = null;
+        currentBuildingTarget = null;
+        nextAttackTime = 0f;
+        appliedDifficultyDamageMultiplier = 1f;
+        appliedDifficultyAttackCooldownMultiplier = 1f;
+        damage = baseDamage > 0f ? baseDamage : damage;
+        attackRate = baseAttackRate > 0f ? baseAttackRate : attackRate;
     }
 }

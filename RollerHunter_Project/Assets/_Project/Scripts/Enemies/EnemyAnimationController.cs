@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-public class EnemyAnimationController : MonoBehaviour
+public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
 {
     [Header("References")]
     [SerializeField] private Animator animator;
@@ -74,6 +74,16 @@ public class EnemyAnimationController : MonoBehaviour
             return;
 
         enemyHealth.OnEnemyDied -= HandleEnemyDied;
+    }
+
+    public void OnSpawnedFromPool()
+    {
+        ResetRuntimeState(true);
+    }
+
+    public void OnReleasedToPool()
+    {
+        ResetRuntimeState(false);
     }
 
     private void Update()
@@ -193,5 +203,22 @@ public class EnemyAnimationController : MonoBehaviour
 
         currentStateHash = stateHash;
         animator.CrossFadeInFixedTime(stateHash, duration);
+    }
+
+    private void ResetRuntimeState(bool resetAnimator)
+    {
+        attackLockEndTime = 0f;
+        isMoving = false;
+        isRunning = false;
+        isDead = false;
+        isFlexing = false;
+        currentStateHash = Animator.StringToHash(idleStateName);
+
+        if (!resetAnimator || animator == null || animator.runtimeAnimatorController == null)
+            return;
+
+        animator.Rebind();
+        animator.Update(0f);
+        CrossFadeTo(idleStateName, 0f, true);
     }
 }

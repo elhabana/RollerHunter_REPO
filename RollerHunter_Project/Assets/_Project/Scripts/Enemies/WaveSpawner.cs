@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System;
 using UnityEngine;
+using UnityEngine.Profiling;
 
 public class WaveSpawner : MonoBehaviour
 {
@@ -40,6 +41,12 @@ public class WaveSpawner : MonoBehaviour
     [Header("Wave Timing")]
     [SerializeField] private float timeBetweenWaves = 3f;
     [SerializeField] private bool startFirstWaveOnStart = true;
+
+    [Header("Performance Limits")]
+    [SerializeField] [Min(1)] private int maxAliveEnemies = 36;
+    [SerializeField] [Min(1)] private int maxEnemiesPerWave = 45;
+    [SerializeField] [Min(0.05f)] private float minSpawnInterval = 0.6f;
+    [SerializeField] private bool logWavePerformanceStats;
 
     [Header("UI")]
     [SerializeField] private UIWave uiWave;
@@ -93,12 +100,14 @@ public class WaveSpawner : MonoBehaviour
     private AudioClip lastWaveMusicClip;
     private bool playerWasKilled;
     private int activeWaveNumber;
+    private Wave activeWave;
     private readonly List<EnemyChase> formationChasesBuffer = new List<EnemyChase>(64);
 
     private void Awake()
     {
         ApplyConfigIfAssigned();
         NormalizeDefenseObjectiveSettings();
+        NormalizeWavePerformanceSettings();
         NormalizePreloadSettings();
         ResolveSceneReferences();
         SubscribeToPlayerDeath();
@@ -188,6 +197,8 @@ public class WaveSpawner : MonoBehaviour
             yield break;
 
         activeWaveNumber = waveNumber;
+        activeWave = wave;
+        LogWavePerformanceSnapshot("Start", wave, waveNumber);
 
         yield return executionCoordinator.RunWave(
             wave,
@@ -304,6 +315,7 @@ public class WaveSpawner : MonoBehaviour
     {
         ApplyConfigIfAssigned();
         NormalizeDefenseObjectiveSettings();
+        NormalizeWavePerformanceSettings();
         NormalizePreloadSettings();
         EnsureDefendableBuildingsFromConfig();
         RebuildEnemyRoster();
@@ -404,6 +416,9 @@ public class WaveSpawner : MonoBehaviour
         enemyPoolWarmupCount = Mathf.Max(0, enemyPoolWarmupCount);
         gameplayVfxWarmupCount = Mathf.Max(0, gameplayVfxWarmupCount);
         preloadBudgetPerFrame = Mathf.Max(1, preloadBudgetPerFrame);
+
+        int recommendedEnemyPoolSize = Mathf.Min(maxAliveEnemies, maxEnemiesPerWave);
+        enemyPoolWarmupCount = Mathf.Max(enemyPoolWarmupCount, recommendedEnemyPoolSize);
     }
 
     private void NormalizeDefenseObjectiveSettings()
@@ -421,6 +436,13 @@ public class WaveSpawner : MonoBehaviour
         }
     }
 
+    private void NormalizeWavePerformanceSettings()
+    {
+        maxAliveEnemies = Mathf.Max(1, maxAliveEnemies);
+        maxEnemiesPerWave = Mathf.Max(firstRoundEnemyCount, maxEnemiesPerWave);
+        minSpawnInterval = Mathf.Max(0.05f, minSpawnInterval);
+    }
+
     private void ApplyConfigIfAssigned()
     {
         if (waveSetConfig == null)
@@ -434,6 +456,10 @@ public class WaveSpawner : MonoBehaviour
         waveMusicClips = waveSetConfig.waveMusicClips;
         timeBetweenWaves = waveSetConfig.timeBetweenWaves;
         startFirstWaveOnStart = waveSetConfig.startFirstWaveOnStart;
+        maxAliveEnemies = waveSetConfig.maxAliveEnemies;
+        maxEnemiesPerWave = waveSetConfig.maxEnemiesPerWave;
+        minSpawnInterval = waveSetConfig.minSpawnInterval;
+        logWavePerformanceStats = waveSetConfig.logWavePerformanceStats;
         activeTargetsPerWave = waveSetConfig.activeTargetsPerWave;
         roundMusicVolume = waveSetConfig.roundMusicVolume;
         preloadWaveMusicOnStart = waveSetConfig.preloadWaveMusicOnStart;
@@ -522,6 +548,7 @@ public class WaveSpawner : MonoBehaviour
             musicPlayer,
             roundMusicVolume,
             activeTargetsPerWave,
+            maxAliveEnemies,
             HandleBeforeMusicChange
         );
     }
@@ -555,11 +582,21 @@ public class WaveSpawner : MonoBehaviour
     {
         if (progressionCoordinator == null)
         {
-            progressionCoordinator = new WaveProgressionCoordinator(enemyPrefab, firstRoundEnemyCount, waveMusicClips);
+            progressionCoordinator = new WaveProgressionCoordinator(
+                enemyPrefab,
+                firstRoundEnemyCount,
+                waveMusicClips,
+                maxEnemiesPerWave,
+                minSpawnInterval);
             return;
         }
 
-        progressionCoordinator.SetConfig(enemyPrefab, firstRoundEnemyCount, waveMusicClips);
+        progressionCoordinator.SetConfig(
+            enemyPrefab,
+            firstRoundEnemyCount,
+            waveMusicClips,
+            maxEnemiesPerWave,
+            minSpawnInterval);
     }
 
     private void RebuildStartupCoordinator()
@@ -643,15 +680,41 @@ public class WaveSpawner : MonoBehaviour
 
     private void HandleWaveCompleted()
     {
+        LogWavePerformanceSnapshot("Completed", activeWave, activeWaveNumber);
         OnWaveCompleted?.Invoke(activeWaveNumber);
         activeWaveCoroutine = null;
+        activeWave = null;
         StartNextWave();
     }
 
     private void HandleWaveAborted()
     {
+        LogWavePerformanceSnapshot("Aborted", activeWave, activeWaveNumber);
         activeWaveCoroutine = null;
+        activeWave = null;
         gameOverMenuController?.ShowGameOverFromExternal();
+    }
+
+    private void LogWavePerformanceSnapshot(string label, Wave wave, int waveNumber)
+    {
+        if (!logWavePerformanceStats)
+            return;
+
+        int aliveEnemyCount = PruneDeadEnemyReferencesAndGetAliveCount();
+        int poolAvailableCount = RuntimePrefabPool.GetAvailableCount(enemyPrefab);
+        long allocatedMemoryMb = Profiler.GetTotalAllocatedMemoryLong() / (1024L * 1024L);
+        int waveEnemyCount = wave != null ? wave.enemyCount : 0;
+
+        Debug.Log(
+            "[WavePerformance] " + label +
+            " wave " + waveNumber +
+            " | enemies=" + waveEnemyCount +
+            " | alive=" + aliveEnemyCount +
+            " | poolAvailable=" + poolAvailableCount +
+            " | allocatedMemoryMB=" + allocatedMemoryMb +
+            " | maxAlive=" + maxAliveEnemies +
+            " | maxWaveEnemies=" + maxEnemiesPerWave +
+            " | minSpawnInterval=" + minSpawnInterval.ToString("0.00"));
     }
 
 }

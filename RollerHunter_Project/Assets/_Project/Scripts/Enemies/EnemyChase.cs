@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using System.Collections.Generic;
 
-public class EnemyChase : MonoBehaviour
+public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
 {
     private static readonly List<EnemyChase> ActiveEnemyChases = new List<EnemyChase>();
 
@@ -146,6 +146,44 @@ public class EnemyChase : MonoBehaviour
     private void OnDisable()
     {
         ActiveEnemyChases.Remove(this);
+    }
+
+    public void OnSpawnedFromPool()
+    {
+        EnsureRuntimeReferences();
+        ResetRuntimeState();
+        roamOrigin = transform.position;
+
+        if (agent != null)
+        {
+            agent.updatePosition = true;
+            agent.updateRotation = false;
+
+            if (baseAgentSpeed <= 0f)
+            {
+                baseAgentSpeed = agent.speed;
+            }
+
+            appliedDifficultySpeedMultiplier = 1f;
+            agent.speed = baseAgentSpeed;
+
+            if (agent.enabled && agent.isOnNavMesh)
+            {
+                agent.ResetPath();
+            }
+        }
+    }
+
+    public void OnReleasedToPool()
+    {
+        EnsureRuntimeReferences();
+
+        if (agent != null && agent.enabled && agent.isOnNavMesh)
+        {
+            agent.ResetPath();
+        }
+
+        ResetRuntimeState();
     }
 
     public static void GetActiveChases(List<EnemyChase> results)
@@ -932,7 +970,61 @@ public class EnemyChase : MonoBehaviour
         }
 
         GameObject owningEnemyObject = transform.root != null ? transform.root.gameObject : gameObject;
-        Destroy(owningEnemyObject);
+        PooledInstance pooledInstance = owningEnemyObject.GetComponent<PooledInstance>();
+
+        if (pooledInstance != null)
+        {
+            pooledInstance.ReleaseNow();
+        }
+        else
+        {
+            Destroy(owningEnemyObject);
+        }
+    }
+
+    private void EnsureRuntimeReferences()
+    {
+        if (agent == null)
+        {
+            agent = GetComponent<NavMeshAgent>();
+        }
+
+        if (rb == null)
+        {
+            rb = GetComponent<Rigidbody>();
+        }
+
+        if (openSpacePath == null)
+        {
+            openSpacePath = new NavMeshPath();
+        }
+    }
+
+    private void ResetRuntimeState()
+    {
+        nextUpdateTime = 0f;
+        nextRoamTime = 0f;
+        retreatUntilTime = 0f;
+        nextSupportRefreshTime = 0f;
+        nextAssaultRefreshTime = 0f;
+        alertUntilTime = 0f;
+        nextOpenSpaceResolveTime = 0f;
+        retreatDestination = Vector3.zero;
+        lastRequestedDestination = Vector3.zero;
+        lastRawDestination = Vector3.zero;
+        supportPosition = Vector3.zero;
+        controlledIdleCenter = Vector3.zero;
+        spawnReturnDestination = Vector3.zero;
+        spawnReturnPoint = null;
+        spawnReturnFeedback = null;
+        hasRequestedDestination = false;
+        hasResolvedOpenSpaceDestination = false;
+        hasSupportPosition = false;
+        isInControlledIdle = false;
+        isReturningToSpawn = false;
+        tacticalRole = TacticalRole.Assault;
+        roleBeforeForcedAggro = TacticalRole.Assault;
+        forcedPlayerTarget = null;
     }
 
     private void ApplyConfigIfAssigned()

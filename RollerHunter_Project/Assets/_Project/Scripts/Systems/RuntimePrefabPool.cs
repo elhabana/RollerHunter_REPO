@@ -62,6 +62,7 @@ public class RuntimePrefabPool : MonoBehaviour
         GameObject prefab = pooledInstance.SourcePrefab;
         Queue<PooledInstance> pool = GetOrCreatePool(prefab);
 
+        pooledInstance.OnBeforeReleased();
         RuntimeVfxUtility.PrepareForPool(pooledInstance.gameObject);
         pooledInstance.transform.SetParent(GetOrCreatePoolRoot(prefab), false);
         pooledInstance.gameObject.SetActive(false);

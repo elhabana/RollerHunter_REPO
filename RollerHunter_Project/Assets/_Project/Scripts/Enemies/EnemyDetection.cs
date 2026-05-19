@@ -1,8 +1,18 @@
 using UnityEngine;
 
-public class EnemyDetection : MonoBehaviour
+public class EnemyDetection : MonoBehaviour, IPooledObjectLifecycle
 {
     public PlayerHealth CurrentTarget { get; private set; }
+
+    public void OnSpawnedFromPool()
+    {
+        CurrentTarget = null;
+    }
+
+    public void OnReleasedToPool()
+    {
+        CurrentTarget = null;
+    }
 
     private void OnTriggerEnter(Collider other)
     {

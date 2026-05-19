@@ -13,6 +13,12 @@ public class WaveSetConfig : ScriptableObject
     public float timeBetweenWaves = 3f;
     public bool startFirstWaveOnStart = true;
 
+    [Header("Performance Limits")]
+    [Min(1)] public int maxAliveEnemies = 36;
+    [Min(1)] public int maxEnemiesPerWave = 45;
+    [Min(0.05f)] public float minSpawnInterval = 0.6f;
+    public bool logWavePerformanceStats;
+
     [Header("Defense Objectives")]
     public int activeTargetsPerWave = 2;
     public DefendableBuilding[] defendableBuildings;
@@ -25,6 +31,9 @@ public class WaveSetConfig : ScriptableObject
     private void OnValidate()
     {
         firstRoundEnemyCount = Mathf.Max(1, firstRoundEnemyCount);
+        maxAliveEnemies = Mathf.Max(1, maxAliveEnemies);
+        maxEnemiesPerWave = Mathf.Max(firstRoundEnemyCount, maxEnemiesPerWave);
+        minSpawnInterval = Mathf.Max(0.05f, minSpawnInterval);
         activeTargetsPerWave = Mathf.Max(1, activeTargetsPerWave);
     }
 }

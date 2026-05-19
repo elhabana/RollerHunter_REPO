@@ -16,7 +16,11 @@ public sealed class WaveEnemyRoster
         if (enemyChase == null)
             return;
 
-        aliveEnemyChases.Add(enemyChase);
+        if (!aliveEnemyChases.Contains(enemyChase))
+        {
+            aliveEnemyChases.Add(enemyChase);
+        }
+
         RosterChanged?.Invoke();
     }
 
@@ -25,14 +29,19 @@ public sealed class WaveEnemyRoster
         if (enemyHealth == null)
             return;
 
-        aliveEnemies.Add(enemyHealth);
+        if (!aliveEnemies.Contains(enemyHealth))
+        {
+            aliveEnemies.Add(enemyHealth);
+        }
+
         enemyHealth.OnEnemyDied -= HandleEnemyDied;
         enemyHealth.OnEnemyDied += HandleEnemyDied;
     }
 
     public int PruneDeadEnemyReferencesAndGetAliveCount()
     {
-        aliveEnemies.RemoveAll(enemy => enemy == null);
+        aliveEnemies.RemoveAll(enemy => enemy == null || enemy.IsDead || !enemy.gameObject.activeInHierarchy);
+        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
         return aliveEnemies.Count;
     }
 
@@ -42,7 +51,7 @@ public sealed class WaveEnemyRoster
             return;
 
         results.Clear();
-        aliveEnemyChases.RemoveAll(chase => chase == null);
+        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
 
         for (int i = 0; i < aliveEnemyChases.Count; i++)
         {
@@ -52,7 +61,7 @@ public sealed class WaveEnemyRoster
 
     public void AssignTargetBuildingToAliveEnemies(DefendableBuilding building)
     {
-        aliveEnemyChases.RemoveAll(chase => chase == null);
+        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
 
         for (int i = 0; i < aliveEnemyChases.Count; i++)
         {
@@ -64,7 +73,7 @@ public sealed class WaveEnemyRoster
 
     public void AssignTargetBuildingsToAliveEnemies(IReadOnlyList<DefendableBuilding> buildings)
     {
-        aliveEnemyChases.RemoveAll(chase => chase == null);
+        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
 
         if (buildings == null || buildings.Count == 0)
         {
@@ -94,13 +103,13 @@ public sealed class WaveEnemyRoster
         if (formationPlanner == null || destroyedBuilding == null)
             return;
 
-        aliveEnemyChases.RemoveAll(chase => chase == null);
+        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
         formationPlanner.SendToControlledIdle(aliveEnemyChases, destroyedBuilding.transform.position);
     }
 
     public void PlayVictoryFlexForAliveEnemies()
     {
-        aliveEnemyChases.RemoveAll(chase => chase == null);
+        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
 
         for (int i = 0; i < aliveEnemyChases.Count; i++)
         {
@@ -120,7 +129,7 @@ public sealed class WaveEnemyRoster
         if (spawnPoints == null || spawnPoints.Length == 0)
             return;
 
-        aliveEnemyChases.RemoveAll(chase => chase == null);
+        aliveEnemyChases.RemoveAll(chase => chase == null || !chase.isActiveAndEnabled);
 
         int assignedSpawnIndex = 0;
 

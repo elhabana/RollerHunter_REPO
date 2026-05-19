@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class EnemyHealthBarUI : MonoBehaviour
+public class EnemyHealthBarUI : MonoBehaviour, IPooledObjectLifecycle
 {
     private static readonly int BaseColorShaderProperty = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorShaderProperty = Shader.PropertyToID("_Color");
@@ -103,6 +103,27 @@ public class EnemyHealthBarUI : MonoBehaviour
 
         enemyHealth.OnHealthChanged -= UpdateHealthBar;
         enemyHealth.OnDamaged -= ShowBar;
+    }
+
+    public void OnSpawnedFromPool()
+    {
+        visibleUntilTime = 0f;
+        hasTakenDamage = false;
+        nextCameraRefreshTime = 0f;
+
+        if (enemyHealth != null)
+        {
+            UpdateHealthBar(enemyHealth.CurrentHealth, enemyHealth.MaxHealth);
+        }
+
+        SetBarVisible(false);
+    }
+
+    public void OnReleasedToPool()
+    {
+        visibleUntilTime = 0f;
+        hasTakenDamage = false;
+        SetBarVisible(false);
     }
 
     private void UpdateHealthBar(float currentHealth, float maxHealth)
