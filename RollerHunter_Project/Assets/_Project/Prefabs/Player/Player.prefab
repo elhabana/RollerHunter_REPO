@@ -180,9 +180,14 @@ MonoBehaviour:
   autoAimDistanceWeight: 1
   autoAimLowHealthWeight: 0.45
   autoAimScreenCenterWeight: 0.15
+  autoAimRefreshInterval: 0.05
   enemyLayers:
     serializedVersion: 2
     m_Bits: 256
+  requireAutoAimLineOfSight: 1
+  autoAimLineOfSightLayers:
+    serializedVersion: 2
+    m_Bits: 0
   showDebugShots: 0
   nearbyEnemyAlertRadius: 12
   alertedEnemyCountRange: {x: 3, y: 5}
@@ -319,7 +324,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b2a6d19c0c1f4dd4b9e89cbd20f796a1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlingshotVisualController
   weaponShooter: {fileID: 8918955227896333263}
   aimPivot: {fileID: 5550934792892794901}
@@ -592,11 +597,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimationController
   playerMovement: {fileID: 5325401321727754198}
-  animator: {fileID: 0}
-  idleStateName: rig|Idle_Niko
+  animator: {fileID: 6240884537713391261}
+  weaponShooter: {fileID: 8918955227896333263}
+  idleStateName: rig|Idle_Niko_001
   skateStateName: rig|Roller_Niko
   jumpStateName: rig|Jumpr_Niko
   landStateName: rig|Jumpr_Niko_001
+  idleAimingStateName: rig|Idle_Aiming
+  forwardAimingStateName: rig|MoveForeward_Aim
+  backwardAimingStateName: rig|MoveBackward_Aim
+  slideAimingStateName: rig|MoveSlide_Aim
+  aimingIdleSpeedThreshold: 0.25
+  aimingForwardDotThreshold: 0.35
   skateStartSpeedThreshold: 0.5
   skateStopSpeedThreshold: 0.25
   speedForMaxSkatePlayback: 20
@@ -760,16 +772,16 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9122560501445540104}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: -1, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8003802803016055612}
-  - {fileID: 6266998135699580584}
+  - {fileID: 2451428023059578513}
   m_Father: {fileID: 5759202975894605369}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &3531123248080490834
+--- !u!1001 &6655104712538285852
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -777,69 +789,74 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 5177588058643275840}
     m_Modifications:
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 632386897503124217, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
+      propertyPath: m_Name
+      value: Niko
+      objectReference: {fileID: 0}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalScale.x
       value: 2.5
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalScale.y
       value: 2.5
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalScale.z
       value: 2.5
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalPosition.y
       value: -0.1
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalRotation.w
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalRotation.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalRotation.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
+    - target: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7832350015915748672, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
-      propertyPath: m_Name
-      value: NikoRigAnimaciones
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
---- !u!4 &6266998135699580584 stripped
+  m_SourcePrefab: {fileID: 100100000, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
+--- !u!4 &2451428023059578513 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: 7492239886211004410, guid: 7b55b1fbe158062459ad08280295c910, type: 3}
-  m_PrefabInstance: {fileID: 3531123248080490834}
+  m_CorrespondingSourceObject: {fileID: 9105881203796875661, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
+  m_PrefabInstance: {fileID: 6655104712538285852}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &6240884537713391261 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 776797346548486529, guid: 9f98c9fa7f4cef14f87005087512ed43, type: 3}
+  m_PrefabInstance: {fileID: 6655104712538285852}
   m_PrefabAsset: {fileID: 0}

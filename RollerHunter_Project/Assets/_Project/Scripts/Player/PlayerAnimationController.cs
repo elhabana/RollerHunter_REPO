@@ -7,12 +7,21 @@ public class PlayerAnimationController : MonoBehaviour
     [Header("References")]
     [SerializeField] private PlayerMovement playerMovement;
     [SerializeField] private Animator animator;
+    [SerializeField] private WeaponShooter weaponShooter;
 
     [Header("States")]
-    [SerializeField] private string idleStateName = "rig|Idle_Niko";
+    [SerializeField] private string idleStateName = "rig|Idle_Niko_001";
     [SerializeField] private string skateStateName = "rig|Roller_Niko";
     [SerializeField] private string jumpStateName = "rig|Jumpr_Niko";
     [SerializeField] private string landStateName = "rig|Jumpr_Niko_001";
+
+    [Header("Aiming States")]
+    [SerializeField] private string idleAimingStateName = "rig|Idle_Aiming";
+    [SerializeField] private string forwardAimingStateName = "rig|MoveForeward_Aim";
+    [SerializeField] private string backwardAimingStateName = "rig|MoveBackward_Aim";
+    [SerializeField] private string slideAimingStateName = "rig|MoveSlide_Aim";
+    [SerializeField] private float aimingIdleSpeedThreshold = 0.25f;
+    [SerializeField] private float aimingForwardDotThreshold = 0.35f;
 
     [Header("Skate Playback")]
     [SerializeField] private float skateStartSpeedThreshold = 0.5f;
@@ -32,6 +41,7 @@ public class PlayerAnimationController : MonoBehaviour
     private float landingLockEndTime;
     private bool isSkating;
     private bool isJumpSequenceActive;
+    private bool hasSkatePlaybackSpeedParameter;
     private int currentStateHash;
 
     private void Awake()
@@ -46,6 +56,12 @@ public class PlayerAnimationController : MonoBehaviour
             animator = GetComponentInChildren<Animator>();
         }
 
+        if (weaponShooter == null)
+        {
+            weaponShooter = GetComponentInChildren<WeaponShooter>(true);
+        }
+
+        hasSkatePlaybackSpeedParameter = HasFloatParameter(animator, SkatePlaybackSpeedId);
         currentStateHash = Animator.StringToHash(idleStateName);
         SetSkatePlaybackSpeed(minSkatePlaybackSpeed);
     }
@@ -110,7 +126,40 @@ public class PlayerAnimationController : MonoBehaviour
             isSkating = planarSpeed >= skateStartSpeedThreshold;
         }
 
-        CrossFadeTo(isSkating ? skateStateName : idleStateName, groundedCrossFadeDuration);
+        CrossFadeTo(ResolveGroundedState(planarSpeed), groundedCrossFadeDuration);
+    }
+
+    private string ResolveGroundedState(float planarSpeed)
+    {
+        if (weaponShooter != null && weaponShooter.IsAiming)
+        {
+            return ResolveAimingState(planarSpeed);
+        }
+
+        return isSkating ? skateStateName : idleStateName;
+    }
+
+    private string ResolveAimingState(float planarSpeed)
+    {
+        if (planarSpeed < aimingIdleSpeedThreshold)
+            return idleAimingStateName;
+
+        Vector3 planarVelocity = playerMovement.CurrentPlanarVelocity;
+        Vector3 planarForward = transform.forward;
+        planarForward.y = 0f;
+
+        if (planarVelocity.sqrMagnitude < 0.0001f || planarForward.sqrMagnitude < 0.0001f)
+            return idleAimingStateName;
+
+        float forwardDot = Vector3.Dot(planarVelocity.normalized, planarForward.normalized);
+
+        if (forwardDot > aimingForwardDotThreshold)
+            return forwardAimingStateName;
+
+        if (forwardDot < -aimingForwardDotThreshold)
+            return backwardAimingStateName;
+
+        return slideAimingStateName;
     }
 
     private void UpdateSkatePlaybackSpeed()
@@ -131,10 +180,24 @@ public class PlayerAnimationController : MonoBehaviour
 
     private void SetSkatePlaybackSpeed(float playbackSpeed)
     {
-        if (animator == null)
+        if (animator == null || !hasSkatePlaybackSpeedParameter)
             return;
 
         animator.SetFloat(SkatePlaybackSpeedId, playbackSpeed);
+    }
+
+    private static bool HasFloatParameter(Animator targetAnimator, int parameterHash)
+    {
+        if (targetAnimator == null)
+            return false;
+
+        foreach (AnimatorControllerParameter parameter in targetAnimator.parameters)
+        {
+            if (parameter.type == AnimatorControllerParameterType.Float && parameter.nameHash == parameterHash)
+                return true;
+        }
+
+        return false;
     }
 
     private void CrossFadeTo(string stateName, float duration)
