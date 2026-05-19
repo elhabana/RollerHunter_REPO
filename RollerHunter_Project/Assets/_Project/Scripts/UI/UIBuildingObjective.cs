@@ -14,11 +14,10 @@ public class UIBuildingObjective : MonoBehaviour
 
         [System.NonSerialized] public DefendableBuilding building;
         [System.NonSerialized] public CanvasGroup canvasGroup;
-        [System.NonSerialized] public float hideAtTime = -1f;
+        [System.NonSerialized] public bool hasBeenRevealed;
     }
 
     [Header("Behavior")]
-    [SerializeField] private float hideDelayAfterDamage = 4f;
     [SerializeField] private int sortingOrder = 250;
 
     [Header("References")]
@@ -32,6 +31,8 @@ public class UIBuildingObjective : MonoBehaviour
     private readonly List<DefendableBuilding> displayedBuildings = new List<DefendableBuilding>();
     private CanvasGroup canvasGroup;
     private Canvas rootCanvas;
+
+    public GameObject RootObject => root != null ? root : gameObject;
 
     private void Awake()
     {
@@ -57,7 +58,13 @@ public class UIBuildingObjective : MonoBehaviour
 
     private void Update()
     {
-        bool anyVisible = false;
+        SetVisible(HasAnyRevealedSlot());
+    }
+
+    private bool HasAnyRevealedSlot()
+    {
+        if (healthSlots == null)
+            return false;
 
         for (int i = 0; i < healthSlots.Length; i++)
         {
@@ -66,19 +73,13 @@ public class UIBuildingObjective : MonoBehaviour
             if (slot == null)
                 continue;
 
-            if (slot.hideAtTime >= 0f && Time.time >= slot.hideAtTime)
+            if (slot.hasBeenRevealed)
             {
-                slot.hideAtTime = -1f;
-                SetSlotVisible(slot, false);
-            }
-
-            if (slot.hideAtTime >= 0f)
-            {
-                anyVisible = true;
+                return true;
             }
         }
 
-        SetVisible(anyVisible);
+        return false;
     }
 
     public void ShowBuilding(DefendableBuilding building)
@@ -162,8 +163,8 @@ public class UIBuildingObjective : MonoBehaviour
             return;
 
         RefreshSlot(slot);
+        slot.hasBeenRevealed = true;
         SetSlotVisible(slot, true);
-        slot.hideAtTime = Time.time + hideDelayAfterDamage;
         SetVisible(true);
     }
 
@@ -267,7 +268,7 @@ public class UIBuildingObjective : MonoBehaviour
                 continue;
 
             slot.building = buildings != null && i < buildings.Count ? buildings[i] : null;
-            slot.hideAtTime = -1f;
+            slot.hasBeenRevealed = false;
             SetSlotVisible(slot, false);
         }
     }

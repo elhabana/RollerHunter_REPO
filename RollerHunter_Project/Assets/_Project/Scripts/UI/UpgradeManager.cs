@@ -30,6 +30,11 @@ public class UpgradeManager : MonoBehaviour
     [Header("Upgrade UI")]
     [SerializeField] [Min(1)] private int optionSlotsToShow = 3;
     [SerializeField] private string upgradeButtonText = "UPGRADE";
+    [SerializeField] private GameObject[] gameplayUiRootsToHideDuringUpgrades;
+
+    [Header("Upgrade Timing")]
+    [SerializeField] [Min(0f)] private float delayBeforeUpgradeUi = 2.5f;
+    [SerializeField] [Min(0f)] private float minimumUpgradeFadeInDuration = 0.6f;
 
     [Header("Camera Fade")]
     [SerializeField] private float cameraFadeInDuration = 0.35f;
@@ -49,6 +54,9 @@ public class UpgradeManager : MonoBehaviour
     private GameObject fadeOverlayObject;
     private CanvasGroup fadeOverlayCanvasGroup;
     private Image fadeOverlayImage;
+    private CanvasGroup upgradesMenuCanvasGroup;
+    private GameObject[] hiddenGameplayUiRoots;
+    private bool[] hiddenGameplayUiPreviousActiveStates;
 
     private void Awake()
     {
@@ -70,6 +78,7 @@ public class UpgradeManager : MonoBehaviour
 
         selectionMade = false;
         ConfigureOptions();
+        yield return WaitBeforeUpgradeUi();
         yield return ShowUpgradeUi();
 
         while (!selectionMade)
@@ -272,20 +281,38 @@ public class UpgradeManager : MonoBehaviour
             previousCameraActive = upgradesCameraObject.activeSelf;
         }
 
+        HideGameplayUiForUpgrades();
         SetUpgradeUiVisible(true);
         SetOptionButtonsInteractable(false);
-        yield return FadeCameraOverlay(1f, 0f, cameraFadeInDuration);
         SetFadeOverlayVisible(false);
+        SetUpgradeMenuAlpha(0f);
+        yield return FadeUpgradeMenu(0f, 1f, Mathf.Max(cameraFadeInDuration, minimumUpgradeFadeInDuration));
         SetOptionButtonsInteractable(true);
+    }
+
+    private IEnumerator WaitBeforeUpgradeUi()
+    {
+        if (delayBeforeUpgradeUi <= 0f)
+            yield break;
+
+        float elapsed = 0f;
+
+        while (elapsed < delayBeforeUpgradeUi)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
     }
 
     private IEnumerator HideUpgradeUi()
     {
         SetOptionButtonsInteractable(false);
-        yield return FadeCameraOverlay(0f, 1f, cameraFadeOutDuration);
+        yield return FadeUpgradeMenu(1f, 0f, cameraFadeOutDuration);
         SetUpgradeUiVisible(false);
+        RestoreGameplayUiAfterUpgrades();
         SetFadeOverlayVisible(false);
         SetFadeOverlayAlpha(0f);
+        SetUpgradeMenuAlpha(1f);
 
         if (pauseGameplay)
         {
@@ -307,6 +334,61 @@ public class UpgradeManager : MonoBehaviour
         {
             upgradesMenuRoot.SetActive(visible);
         }
+    }
+
+    private IEnumerator FadeUpgradeMenu(float fromAlpha, float toAlpha, float duration)
+    {
+        EnsureUpgradeMenuCanvasGroup();
+
+        if (upgradesMenuCanvasGroup == null)
+            yield break;
+
+        SetUpgradeMenuAlpha(fromAlpha);
+
+        if (duration <= 0f)
+        {
+            SetUpgradeMenuAlpha(toAlpha);
+            yield break;
+        }
+
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            t = Mathf.SmoothStep(0f, 1f, t);
+            SetUpgradeMenuAlpha(Mathf.Lerp(fromAlpha, toAlpha, t));
+            yield return null;
+        }
+
+        SetUpgradeMenuAlpha(toAlpha);
+    }
+
+    private void EnsureUpgradeMenuCanvasGroup()
+    {
+        if (upgradesMenuRoot == null)
+            return;
+
+        if (upgradesMenuCanvasGroup != null && upgradesMenuCanvasGroup.gameObject == upgradesMenuRoot)
+            return;
+
+        upgradesMenuCanvasGroup = upgradesMenuRoot.GetComponent<CanvasGroup>();
+
+        if (upgradesMenuCanvasGroup == null)
+        {
+            upgradesMenuCanvasGroup = upgradesMenuRoot.AddComponent<CanvasGroup>();
+        }
+    }
+
+    private void SetUpgradeMenuAlpha(float alpha)
+    {
+        EnsureUpgradeMenuCanvasGroup();
+
+        if (upgradesMenuCanvasGroup == null)
+            return;
+
+        upgradesMenuCanvasGroup.alpha = Mathf.Clamp01(alpha);
     }
 
     private IEnumerator FadeCameraOverlay(float fromAlpha, float toAlpha, float duration)
@@ -458,6 +540,96 @@ public class UpgradeManager : MonoBehaviour
                 GameplayReferenceCache.FindSceneObjectByName("Upgrades") ??
                 GameplayReferenceCache.FindSceneObjectByName("UpgradesCanvas");
         }
+    }
+
+    private void HideGameplayUiForUpgrades()
+    {
+        List<GameObject> rootsToHide = CollectGameplayUiRootsToHide();
+
+        hiddenGameplayUiRoots = rootsToHide.ToArray();
+        hiddenGameplayUiPreviousActiveStates = new bool[hiddenGameplayUiRoots.Length];
+
+        for (int i = 0; i < hiddenGameplayUiRoots.Length; i++)
+        {
+            GameObject rootToHide = hiddenGameplayUiRoots[i];
+
+            if (rootToHide == null)
+                continue;
+
+            hiddenGameplayUiPreviousActiveStates[i] = rootToHide.activeSelf;
+            rootToHide.SetActive(false);
+        }
+    }
+
+    private void RestoreGameplayUiAfterUpgrades()
+    {
+        if (hiddenGameplayUiRoots == null || hiddenGameplayUiPreviousActiveStates == null)
+            return;
+
+        int count = Mathf.Min(hiddenGameplayUiRoots.Length, hiddenGameplayUiPreviousActiveStates.Length);
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject rootToRestore = hiddenGameplayUiRoots[i];
+
+            if (rootToRestore != null)
+            {
+                rootToRestore.SetActive(hiddenGameplayUiPreviousActiveStates[i]);
+            }
+        }
+
+        hiddenGameplayUiRoots = null;
+        hiddenGameplayUiPreviousActiveStates = null;
+    }
+
+    private List<GameObject> CollectGameplayUiRootsToHide()
+    {
+        List<GameObject> rootsToHide = new List<GameObject>();
+
+        if (gameplayUiRootsToHideDuringUpgrades != null)
+        {
+            for (int i = 0; i < gameplayUiRootsToHideDuringUpgrades.Length; i++)
+            {
+                AddGameplayUiRootToHide(rootsToHide, gameplayUiRootsToHideDuringUpgrades[i]);
+            }
+        }
+
+        UIBuildingObjective buildingObjective = GameplayReferenceCache.FindFirst<UIBuildingObjective>();
+
+        if (buildingObjective != null)
+        {
+            AddGameplayUiRootToHide(rootsToHide, buildingObjective.RootObject);
+        }
+
+        return rootsToHide;
+    }
+
+    private void AddGameplayUiRootToHide(List<GameObject> rootsToHide, GameObject candidate)
+    {
+        if (rootsToHide == null || candidate == null || rootsToHide.Contains(candidate))
+            return;
+
+        if (candidate == upgradesCameraObject || candidate == upgradesMenuRoot)
+            return;
+
+        Transform candidateTransform = candidate.transform;
+
+        if (transform.IsChildOf(candidateTransform))
+            return;
+
+        if (upgradesCameraObject != null && candidateTransform.IsChildOf(upgradesCameraObject.transform))
+            return;
+
+        if (upgradesMenuRoot != null && candidateTransform.IsChildOf(upgradesMenuRoot.transform))
+            return;
+
+        if (upgradesCameraObject != null && upgradesCameraObject.transform.IsChildOf(candidateTransform))
+            return;
+
+        if (upgradesMenuRoot != null && upgradesMenuRoot.transform.IsChildOf(candidateTransform))
+            return;
+
+        rootsToHide.Add(candidate);
     }
 
     private void EnsureMenu()
