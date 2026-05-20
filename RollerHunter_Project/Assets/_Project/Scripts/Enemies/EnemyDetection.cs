@@ -4,6 +4,11 @@ public class EnemyDetection : MonoBehaviour, IPooledObjectLifecycle
 {
     public PlayerHealth CurrentTarget { get; private set; }
 
+    public void ClearCurrentTarget()
+    {
+        CurrentTarget = null;
+    }
+
     public void OnSpawnedFromPool()
     {
         CurrentTarget = null;

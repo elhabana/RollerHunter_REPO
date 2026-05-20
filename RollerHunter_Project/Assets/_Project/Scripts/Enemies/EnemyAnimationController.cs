@@ -9,7 +9,6 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
     [SerializeField] private EnemyHealth enemyHealth;
 
     [Header("States")]
-    [SerializeField] private string idleStateName = "idle";
     [SerializeField] private string walkStateName = "walk";
     [SerializeField] private string runStateName = "run";
     [SerializeField] private string attackStateName = "punch";
@@ -56,8 +55,9 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
             enemyHealth = GetComponent<EnemyHealth>();
         }
 
-        currentStateHash = Animator.StringToHash(idleStateName);
+        currentStateHash = Animator.StringToHash(walkStateName);
         resolvedAttackLockDuration = ResolveClipDuration(attackStateName, attackLockDuration);
+        CrossFadeTo(walkStateName, 0f, true);
     }
 
     private void OnEnable()
@@ -175,7 +175,7 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
             isRunning = planarSpeed >= runStartSpeedThreshold;
         }
 
-        string nextState = !isMoving ? idleStateName : isRunning ? runStateName : walkStateName;
+        string nextState = isRunning ? runStateName : walkStateName;
         CrossFadeTo(nextState, movementCrossFadeDuration, false);
     }
 
@@ -212,13 +212,13 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
         isRunning = false;
         isDead = false;
         isFlexing = false;
-        currentStateHash = Animator.StringToHash(idleStateName);
+        currentStateHash = Animator.StringToHash(walkStateName);
 
         if (!resetAnimator || animator == null || animator.runtimeAnimatorController == null)
             return;
 
         animator.Rebind();
         animator.Update(0f);
-        CrossFadeTo(idleStateName, 0f, true);
+        CrossFadeTo(walkStateName, 0f, true);
     }
 }

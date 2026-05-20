@@ -8,6 +8,7 @@ public class WaveSpawner : MonoBehaviour
 {
     private const float TransitionSceneLoadShare = 0.65f;
     private const float WarmupCompletionTarget = 0.95f;
+    private const int DefaultMaxConcurrentWaveEnemies = 5;
 
     public struct EnemySpawnData
     {
@@ -44,6 +45,7 @@ public class WaveSpawner : MonoBehaviour
 
     [Header("Performance Limits")]
     [SerializeField] [Min(1)] private int maxAliveEnemies = 36;
+    [SerializeField] [Min(1)] private int maxConcurrentWaveEnemies = DefaultMaxConcurrentWaveEnemies;
     [SerializeField] [Min(1)] private int maxEnemiesPerWave = 45;
     [SerializeField] [Min(0.05f)] private float minSpawnInterval = 0.6f;
     [SerializeField] private bool logWavePerformanceStats;
@@ -409,6 +411,9 @@ public class WaveSpawner : MonoBehaviour
     private void NormalizeWavePerformanceSettings()
     {
         maxAliveEnemies = Mathf.Max(1, maxAliveEnemies);
+        maxConcurrentWaveEnemies = maxConcurrentWaveEnemies <= 1
+            ? DefaultMaxConcurrentWaveEnemies
+            : maxConcurrentWaveEnemies;
         maxEnemiesPerWave = Mathf.Max(firstRoundEnemyCount, maxEnemiesPerWave);
         minSpawnInterval = Mathf.Max(0.05f, minSpawnInterval);
     }
@@ -427,6 +432,9 @@ public class WaveSpawner : MonoBehaviour
         timeBetweenWaves = waveSetConfig.timeBetweenWaves;
         startFirstWaveOnStart = waveSetConfig.startFirstWaveOnStart;
         maxAliveEnemies = waveSetConfig.maxAliveEnemies;
+        maxConcurrentWaveEnemies = waveSetConfig.maxConcurrentWaveEnemies <= 1
+            ? DefaultMaxConcurrentWaveEnemies
+            : waveSetConfig.maxConcurrentWaveEnemies;
         maxEnemiesPerWave = waveSetConfig.maxEnemiesPerWave;
         minSpawnInterval = waveSetConfig.minSpawnInterval;
         logWavePerformanceStats = waveSetConfig.logWavePerformanceStats;
@@ -516,6 +524,7 @@ public class WaveSpawner : MonoBehaviour
             roundMusicVolume,
             activeTargetsPerWave,
             maxAliveEnemies,
+            maxConcurrentWaveEnemies,
             HandleBeforeMusicChange
         );
     }
@@ -667,6 +676,7 @@ public class WaveSpawner : MonoBehaviour
             " | poolAvailable=" + poolAvailableCount +
             " | allocatedMemoryMB=" + allocatedMemoryMb +
             " | maxAlive=" + maxAliveEnemies +
+            " | maxConcurrentWaveEnemies=" + maxConcurrentWaveEnemies +
             " | maxWaveEnemies=" + maxEnemiesPerWave +
             " | minSpawnInterval=" + minSpawnInterval.ToString("0.00"));
     }

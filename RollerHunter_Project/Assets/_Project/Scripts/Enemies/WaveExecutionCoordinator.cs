@@ -13,6 +13,7 @@ public sealed class WaveExecutionCoordinator
     private readonly float roundMusicVolume;
     private readonly int activeTargetsPerWave;
     private readonly int maxAliveEnemies;
+    private readonly int maxConcurrentWaveEnemies;
     private readonly Func<AudioClip, int, IEnumerator> beforeMusicChange;
 
     public WaveExecutionCoordinator(
@@ -24,6 +25,7 @@ public sealed class WaveExecutionCoordinator
         float roundMusicVolume,
         int activeTargetsPerWave,
         int maxAliveEnemies,
+        int maxConcurrentWaveEnemies,
         Func<AudioClip, int, IEnumerator> beforeMusicChange)
     {
         this.spawnPoints = spawnPoints;
@@ -34,6 +36,7 @@ public sealed class WaveExecutionCoordinator
         this.roundMusicVolume = roundMusicVolume;
         this.activeTargetsPerWave = Mathf.Max(1, activeTargetsPerWave);
         this.maxAliveEnemies = Mathf.Max(1, maxAliveEnemies);
+        this.maxConcurrentWaveEnemies = Mathf.Max(1, maxConcurrentWaveEnemies);
         this.beforeMusicChange = beforeMusicChange;
     }
 
@@ -131,8 +134,10 @@ public sealed class WaveExecutionCoordinator
         objectiveDirector?.ShowActiveTargets();
 
         int enemyIndex = 0;
+        int concurrentSpawnLimit = Mathf.Min(maxAliveEnemies, maxConcurrentWaveEnemies);
+        float nextSpawnTime = 0f;
 
-        while (PendingSpawnsInCurrentWave > 0 || getAliveEnemyCount() > 0)
+        while (PendingSpawnsInCurrentWave > 0 || GetAliveEnemyCount(getAliveEnemyCount) > 0)
         {
             if (PendingSpawnsInCurrentWave <= 0)
             {
@@ -140,8 +145,14 @@ public sealed class WaveExecutionCoordinator
                 continue;
             }
 
-            int aliveEnemyCount = getAliveEnemyCount != null ? getAliveEnemyCount() : 0;
-            if (aliveEnemyCount >= maxAliveEnemies)
+            int aliveEnemyCount = GetAliveEnemyCount(getAliveEnemyCount);
+            if (aliveEnemyCount >= concurrentSpawnLimit)
+            {
+                yield return null;
+                continue;
+            }
+
+            if (aliveEnemyCount > 0 && Time.time < nextSpawnTime)
             {
                 yield return null;
                 continue;
@@ -209,11 +220,17 @@ public sealed class WaveExecutionCoordinator
 
             PendingSpawnsInCurrentWave--;
             enemyIndex++;
+            nextSpawnTime = Time.time + Mathf.Max(0f, wave.timeBetweenSpawns);
 
-            yield return new WaitForSeconds(wave.timeBetweenSpawns);
+            yield return null;
         }
 
         CancelActiveWaveState();
         onWaveCompleted?.Invoke();
+    }
+
+    private static int GetAliveEnemyCount(Func<int> getAliveEnemyCount)
+    {
+        return getAliveEnemyCount != null ? Mathf.Max(0, getAliveEnemyCount()) : 0;
     }
 }

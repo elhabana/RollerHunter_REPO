@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 public class UIBuildingObjective : MonoBehaviour
 {
+    private const int MaxGameplaySortingOrder = 100;
+
     [System.Serializable]
     private class BuildingHealthSlot
     {
@@ -18,7 +20,7 @@ public class UIBuildingObjective : MonoBehaviour
     }
 
     [Header("Behavior")]
-    [SerializeField] private int sortingOrder = 250;
+    [SerializeField] private int sortingOrder = MaxGameplaySortingOrder;
 
     [Header("References")]
     [SerializeField] private GameObject root;
@@ -56,32 +58,6 @@ public class UIBuildingObjective : MonoBehaviour
         SetVisible(false);
     }
 
-    private void Update()
-    {
-        SetVisible(HasAnyRevealedSlot());
-    }
-
-    private bool HasAnyRevealedSlot()
-    {
-        if (healthSlots == null)
-            return false;
-
-        for (int i = 0; i < healthSlots.Length; i++)
-        {
-            BuildingHealthSlot slot = healthSlots[i];
-
-            if (slot == null)
-                continue;
-
-            if (slot.hasBeenRevealed)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     public void ShowBuilding(DefendableBuilding building)
     {
         UnsubscribeFromCurrentBuilding();
@@ -95,7 +71,7 @@ public class UIBuildingObjective : MonoBehaviour
 
         AssignBuildingsToSlots(displayedBuildings);
         RefreshAllSlots();
-        SetVisible(false);
+        RevealAssignedSlots();
 
         if (currentBuilding != null)
         {
@@ -124,7 +100,7 @@ public class UIBuildingObjective : MonoBehaviour
 
         AssignBuildingsToSlots(displayedBuildings);
         RefreshAllSlots();
-        SetVisible(false);
+        RevealAssignedSlots();
 
         if (buildings == null)
             return;
@@ -268,9 +244,29 @@ public class UIBuildingObjective : MonoBehaviour
                 continue;
 
             slot.building = buildings != null && i < buildings.Count ? buildings[i] : null;
-            slot.hasBeenRevealed = false;
-            SetSlotVisible(slot, false);
+            slot.hasBeenRevealed = slot.building != null;
+            SetSlotVisible(slot, slot.hasBeenRevealed);
         }
+    }
+
+    private void RevealAssignedSlots()
+    {
+        bool hasVisibleSlot = false;
+
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            BuildingHealthSlot slot = healthSlots[i];
+
+            if (slot == null)
+                continue;
+
+            bool visible = slot.building != null;
+            slot.hasBeenRevealed = visible;
+            SetSlotVisible(slot, visible);
+            hasVisibleSlot |= visible;
+        }
+
+        SetVisible(hasVisibleSlot);
     }
 
     private BuildingHealthSlot GetSlotForBuilding(DefendableBuilding building)
@@ -389,7 +385,7 @@ public class UIBuildingObjective : MonoBehaviour
         }
 
         rootCanvas.overrideSorting = true;
-        rootCanvas.sortingOrder = sortingOrder;
+        rootCanvas.sortingOrder = Mathf.Min(sortingOrder, MaxGameplaySortingOrder);
 
         if (root.GetComponent<GraphicRaycaster>() == null)
         {

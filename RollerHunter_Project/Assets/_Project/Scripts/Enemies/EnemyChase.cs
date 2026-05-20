@@ -6,6 +6,13 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
 {
     private static readonly List<EnemyChase> ActiveEnemyChases = new List<EnemyChase>();
 
+    private enum ChaseTargetKind
+    {
+        None,
+        Player,
+        Building
+    }
+
     [Header("References")]
     [SerializeField] private EnemyDetection detectionRange;
     [SerializeField] private NavMeshAgent agent;
@@ -17,6 +24,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
     [SerializeField] private float updateRate = 0.05f;
     [SerializeField] private float stopDistance = 1.5f;
     [SerializeField] private float navMeshRecoveryRadius = 1.5f;
+    [SerializeField] private float fallbackTargetRefreshInterval = 0.5f;
 
     [Header("Rotation")]
     [SerializeField] private float rotationSpeed = 8f;
@@ -39,6 +47,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
     [SerializeField] private float hitRetreatDuration = 0.6f;
 
     private float nextUpdateTime;
+    private float nextFallbackTargetResolveTime;
     private float retreatUntilTime;
     private float alertUntilTime;
     private float nextOpenSpaceResolveTime;
@@ -53,6 +62,8 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
     private bool hasResolvedOpenSpaceDestination;
     private bool isReturningToSpawn;
     private PlayerHealth forcedPlayerTarget;
+    private ChaseTargetKind activeTargetKind;
+    private Transform activeTargetTransform;
     private SpawnPoint spawnReturnPoint;
     private EnemySpawnFeedback spawnReturnFeedback;
 
@@ -180,7 +191,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
 
         if (playerTarget != null)
         {
-            UpdateChase(playerTarget.transform, true);
+            UpdateChase(playerTarget.transform, ChaseTargetKind.Player, true);
             return;
         }
 
@@ -188,10 +199,11 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
 
         if (buildingTarget != null)
         {
-            UpdateChase(buildingTarget.transform, true);
+            UpdateChase(buildingTarget.transform, ChaseTargetKind.Building, true);
             return;
         }
 
+        SetActiveTarget(ChaseTargetKind.None, null);
         ClearPath();
     }
 
@@ -227,8 +239,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         targetBuilding = building != null && !building.IsDestroyed ? building : null;
         isReturningToSpawn = false;
         nextUpdateTime = 0f;
-        hasRequestedDestination = false;
-        hasResolvedOpenSpaceDestination = false;
+        ResetDestinationState();
     }
 
     public void ForceAggroOnPlayer(PlayerHealth playerTarget, float duration)
@@ -240,6 +251,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         forcedPlayerTarget = playerTarget;
         alertUntilTime = Mathf.Max(alertUntilTime, Time.time + Mathf.Max(0f, duration));
         nextUpdateTime = 0f;
+        ResetDestinationState();
     }
 
     public DefendableBuilding GetTargetBuilding()
@@ -252,8 +264,8 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         isReturningToSpawn = true;
         forcedPlayerTarget = null;
         targetBuilding = null;
-        hasRequestedDestination = false;
-        hasResolvedOpenSpaceDestination = false;
+        SetActiveTarget(ChaseTargetKind.None, null);
+        ResetDestinationState();
         nextUpdateTime = 0f;
         spawnReturnDestination = destination;
         spawnReturnPoint = spawnPoint;
@@ -261,10 +273,12 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         RequestDestination(destination, true, false);
     }
 
-    private void UpdateChase(Transform target, bool resolveOpenSpace)
+    private void UpdateChase(Transform target, ChaseTargetKind targetKind, bool resolveOpenSpace)
     {
         if (target == null)
             return;
+
+        bool targetChanged = SetActiveTarget(targetKind, target);
 
         if (Time.time < retreatUntilTime)
         {
@@ -279,7 +293,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
             return;
 
         nextUpdateTime = Time.time + updateRate;
-        RequestDestination(target.position, false, resolveOpenSpace);
+        RequestDestination(target.position, targetChanged, resolveOpenSpace);
     }
 
     private void UpdateRetreat(Transform target)
@@ -345,19 +359,67 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         }
 
         PlayerHealth detectedTarget = detectionRange != null ? detectionRange.CurrentTarget : null;
-        return detectedTarget != null && !detectedTarget.IsDead ? detectedTarget : null;
+        if (detectedTarget != null && !detectedTarget.IsDead)
+            return detectedTarget;
+
+        detectionRange?.ClearCurrentTarget();
+        return null;
     }
 
     private DefendableBuilding ResolveBuildingTarget()
     {
         if (targetBuilding == null)
-            return null;
+            return ResolveFallbackBuildingTarget();
 
         if (!targetBuilding.IsDestroyed)
             return targetBuilding;
 
         targetBuilding = null;
-        return null;
+        return ResolveFallbackBuildingTarget();
+    }
+
+    private DefendableBuilding ResolveFallbackBuildingTarget()
+    {
+        if (targetBuilding != null && !targetBuilding.IsDestroyed)
+            return targetBuilding;
+
+        if (Time.time < nextFallbackTargetResolveTime && activeTargetKind != ChaseTargetKind.Player)
+            return null;
+
+        nextFallbackTargetResolveTime = Time.time + fallbackTargetRefreshInterval;
+        DefendableBuilding[] buildings = FindObjectsByType<DefendableBuilding>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        DefendableBuilding nearestBuilding = null;
+        float nearestSqrDistance = float.MaxValue;
+
+        for (int i = 0; i < buildings.Length; i++)
+        {
+            DefendableBuilding building = buildings[i];
+
+            if (building == null || building.IsDestroyed)
+                continue;
+
+            float sqrDistance = (building.transform.position - transform.position).sqrMagnitude;
+            if (sqrDistance >= nearestSqrDistance)
+                continue;
+
+            nearestBuilding = building;
+            nearestSqrDistance = sqrDistance;
+        }
+
+        targetBuilding = nearestBuilding;
+        return targetBuilding;
+    }
+
+    private bool SetActiveTarget(ChaseTargetKind targetKind, Transform target)
+    {
+        if (activeTargetKind == targetKind && activeTargetTransform == target)
+            return false;
+
+        activeTargetKind = targetKind;
+        activeTargetTransform = target;
+        nextUpdateTime = 0f;
+        ResetDestinationState();
+        return targetKind != ChaseTargetKind.None && target != null;
     }
 
     private bool TryRecoverToNavMesh()
@@ -458,7 +520,10 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         if (TryFindWidePathApproach(baseHit.position, out Vector3 approachPoint))
             return approachPoint;
 
-        return hasRequestedDestination ? lastRequestedDestination : transform.position;
+        if (HasCompletePath(baseHit.position))
+            return baseHit.position;
+
+        return hasRequestedDestination ? lastRequestedDestination : destination;
     }
 
     private float ScoreOpenSpaceCandidate(Vector3 point, Vector3 requestedDestination)
@@ -477,13 +542,21 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         if (agent == null || openSpacePath == null)
             return true;
 
-        if (!agent.CalculatePath(destination, openSpacePath))
-            return false;
-
-        if (openSpacePath.status != NavMeshPathStatus.PathComplete)
+        if (!HasCompletePath(destination))
             return false;
 
         return IsPathWideEnough(openSpacePath);
+    }
+
+    private bool HasCompletePath(Vector3 destination)
+    {
+        if (agent == null || openSpacePath == null)
+            return true;
+
+        if (!agent.CalculatePath(destination, openSpacePath))
+            return false;
+
+        return openSpacePath.status == NavMeshPathStatus.PathComplete;
     }
 
     private bool IsPathWideEnough(NavMeshPath path)
@@ -691,11 +764,25 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         hasResolvedOpenSpaceDestination = false;
     }
 
+    private void ResetDestinationState()
+    {
+        hasRequestedDestination = false;
+        hasResolvedOpenSpaceDestination = false;
+        nextOpenSpaceResolveTime = 0f;
+        lastRequestedDestination = Vector3.zero;
+        lastRawDestination = Vector3.zero;
+    }
+
     private void EnsureRuntimeReferences()
     {
         if (agent == null)
         {
             agent = GetComponent<NavMeshAgent>();
+        }
+
+        if (detectionRange == null)
+        {
+            detectionRange = GetComponentInChildren<EnemyDetection>(true);
         }
 
         if (rb == null)
@@ -712,6 +799,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
     private void ResetRuntimeState()
     {
         nextUpdateTime = 0f;
+        nextFallbackTargetResolveTime = 0f;
         retreatUntilTime = 0f;
         alertUntilTime = 0f;
         nextOpenSpaceResolveTime = 0f;
@@ -725,6 +813,8 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         hasResolvedOpenSpaceDestination = false;
         isReturningToSpawn = false;
         forcedPlayerTarget = null;
+        activeTargetKind = ChaseTargetKind.None;
+        activeTargetTransform = null;
     }
 
     private void ApplyConfigIfAssigned()
@@ -753,6 +843,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         updateRate = Mathf.Max(0.01f, updateRate);
         stopDistance = Mathf.Max(0f, stopDistance);
         navMeshRecoveryRadius = Mathf.Max(0.1f, navMeshRecoveryRadius);
+        fallbackTargetRefreshInterval = Mathf.Max(0.05f, fallbackTargetRefreshInterval);
         destinationRefreshDistance = Mathf.Max(0.01f, destinationRefreshDistance);
         openSpaceSearchRadius = Mathf.Max(0f, openSpaceSearchRadius);
         openSpaceMinClearance = Mathf.Max(0.1f, openSpaceMinClearance);
