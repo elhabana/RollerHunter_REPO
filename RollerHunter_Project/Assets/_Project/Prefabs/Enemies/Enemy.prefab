@@ -537,25 +537,14 @@ MonoBehaviour:
   openSpaceCandidateSamples: 12
   openSpaceProbeCount: 8
   openSpaceRepathInterval: 0.25
-  roamWhenIdle: 1
-  roamRadius: 12
-  roamArrivalDistance: 3
-  roamPauseRange: {x: 0.5, y: 1.5}
-  controlledIdleRadius: 4
-  controlledIdlePause: 1.5
-  supportHoldDistance: 2
-  supportPointTolerance: 1.2
-  supportOrbitRadius: 2.5
-  supportRepathInterval: 0.75
-  supportPlayerFlankDistance: 4
-  supportPlayerFlankRefreshInterval: 0.5
-  assaultHoldDistance: 1.5
-  assaultAnchorTolerance: 1.75
-  assaultOrbitRadius: 2
-  assaultRepathInterval: 0.6
   spawnReturnArrivalDistance: 1.2
   spawnReturnRepathInterval: 0.5
-  alertChaseDuration: 6
+  stuckCheckInterval: 0.5
+  stuckVelocityThreshold: 0.15
+  stuckDistanceEpsilon: 0.2
+  stuckRepathDelay: 1.5
+  stuckRedirectSearchRadius: 4
+  stuckRedirectCandidateSamples: 12
   hitRecoilDistance: 2
   hitRetreatDuration: 0.6
 --- !u!195 &878593329327763487

@@ -9,6 +9,7 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
     [SerializeField] private EnemyHealth enemyHealth;
 
     [Header("States")]
+    [SerializeField] private string idleStateName = "idle";
     [SerializeField] private string walkStateName = "walk";
     [SerializeField] private string runStateName = "run";
     [SerializeField] private string attackStateName = "punch";
@@ -37,6 +38,7 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
     private bool isDead;
     private bool isFlexing;
     private int currentStateHash;
+    private Vector3 lastPlanarPosition;
 
     private void Awake()
     {
@@ -55,9 +57,10 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
             enemyHealth = GetComponent<EnemyHealth>();
         }
 
-        currentStateHash = Animator.StringToHash(walkStateName);
+        lastPlanarPosition = FlattenPosition(transform.position);
+        currentStateHash = Animator.StringToHash(idleStateName);
         resolvedAttackLockDuration = ResolveClipDuration(attackStateName, attackLockDuration);
-        CrossFadeTo(walkStateName, 0f, true);
+        CrossFadeTo(idleStateName, 0f, true);
     }
 
     private void OnEnable()
@@ -175,20 +178,34 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
             isRunning = planarSpeed >= runStartSpeedThreshold;
         }
 
-        string nextState = isRunning ? runStateName : walkStateName;
+        string nextState = !isMoving ? idleStateName : isRunning ? runStateName : walkStateName;
         CrossFadeTo(nextState, movementCrossFadeDuration, false);
     }
 
     private float GetPlanarSpeed()
     {
-        if (agent == null)
-            return 0f;
+        Vector3 currentPlanarPosition = FlattenPosition(transform.position);
+        float displacementSpeed = 0f;
 
-        Vector3 velocity = agent.velocity.sqrMagnitude > agent.desiredVelocity.sqrMagnitude
-            ? agent.velocity
-            : agent.desiredVelocity;
+        if (Time.deltaTime > 0f)
+        {
+            displacementSpeed = Vector3.Distance(currentPlanarPosition, lastPlanarPosition) / Time.deltaTime;
+        }
+
+        lastPlanarPosition = currentPlanarPosition;
+
+        if (agent == null)
+            return displacementSpeed;
+
+        Vector3 velocity = agent.velocity;
         velocity.y = 0f;
-        return velocity.magnitude;
+        return Mathf.Max(velocity.magnitude, displacementSpeed);
+    }
+
+    private Vector3 FlattenPosition(Vector3 position)
+    {
+        position.y = 0f;
+        return position;
     }
 
     private void CrossFadeTo(string stateName, float duration, bool force)
@@ -212,13 +229,14 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
         isRunning = false;
         isDead = false;
         isFlexing = false;
-        currentStateHash = Animator.StringToHash(walkStateName);
+        lastPlanarPosition = FlattenPosition(transform.position);
+        currentStateHash = Animator.StringToHash(idleStateName);
 
         if (!resetAnimator || animator == null || animator.runtimeAnimatorController == null)
             return;
 
         animator.Rebind();
         animator.Update(0f);
-        CrossFadeTo(walkStateName, 0f, true);
+        CrossFadeTo(idleStateName, 0f, true);
     }
 }

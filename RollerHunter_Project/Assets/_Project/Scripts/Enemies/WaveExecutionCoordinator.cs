@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public sealed class WaveExecutionCoordinator
 {
@@ -159,8 +160,18 @@ public sealed class WaveExecutionCoordinator
             }
 
             SpawnPoint spawnPoint = spawnPoints[enemyIndex % spawnPoints.Length];
-            Vector3 spawnPosition = spawnPoint.transform.position;
-            Quaternion spawnRotation = spawnPoint.transform.rotation;
+            Vector3 spawnPosition;
+            Quaternion spawnRotation = spawnPoint != null ? spawnPoint.transform.rotation : Quaternion.identity;
+
+            if (!TryResolveSpawnPosition(spawnPoint, out spawnPosition))
+            {
+                string spawnPointName = spawnPoint != null ? spawnPoint.name : "null";
+                Debug.LogWarning("El SpawnPoint '" + spawnPointName + "' no esta sobre una NavMesh valida.");
+                PendingSpawnsInCurrentWave--;
+                enemyIndex++;
+                yield return new WaitForSeconds(wave.timeBetweenSpawns);
+                continue;
+            }
 
             if (spawnFeedback != null)
             {
@@ -232,5 +243,19 @@ public sealed class WaveExecutionCoordinator
     private static int GetAliveEnemyCount(Func<int> getAliveEnemyCount)
     {
         return getAliveEnemyCount != null ? Mathf.Max(0, getAliveEnemyCount()) : 0;
+    }
+
+    private static bool TryResolveSpawnPosition(SpawnPoint spawnPoint, out Vector3 spawnPosition)
+    {
+        spawnPosition = spawnPoint != null ? spawnPoint.transform.position : Vector3.zero;
+
+        if (spawnPoint == null)
+            return false;
+
+        if (!NavMesh.SamplePosition(spawnPosition, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+            return false;
+
+        spawnPosition = hit.position;
+        return true;
     }
 }

@@ -42,6 +42,14 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
     [SerializeField] private float spawnReturnArrivalDistance = 1.2f;
     [SerializeField] private float spawnReturnRepathInterval = 0.5f;
 
+    [Header("Stuck Recovery")]
+    [SerializeField] private float stuckCheckInterval = 0.5f;
+    [SerializeField] private float stuckVelocityThreshold = 0.15f;
+    [SerializeField] private float stuckDistanceEpsilon = 0.2f;
+    [SerializeField] private float stuckRepathDelay = 1.5f;
+    [SerializeField] private float stuckRedirectSearchRadius = 4f;
+    [SerializeField] private int stuckRedirectCandidateSamples = 12;
+
     [Header("Hit Recoil")]
     [SerializeField] private float hitRecoilDistance = 2f;
     [SerializeField] private float hitRetreatDuration = 0.6f;
@@ -55,9 +63,14 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
     private Vector3 lastRequestedDestination;
     private Vector3 lastRawDestination;
     private Vector3 spawnReturnDestination;
+    private Vector3 lastStuckCheckPosition;
     private NavMeshPath openSpacePath;
+    private NavMeshPath destinationValidationPath;
     private float baseAgentSpeed;
     private float appliedDifficultySpeedMultiplier = 1f;
+    private float stuckElapsedTime;
+    private float nextStuckCheckTime;
+    private float nextStuckRepathTime;
     private bool hasRequestedDestination;
     private bool hasResolvedOpenSpaceDestination;
     private bool isReturningToSpawn;
@@ -86,6 +99,8 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
             agent.updateRotation = false;
             baseAgentSpeed = agent.speed;
         }
+
+        lastStuckCheckPosition = FlattenPosition(transform.position);
 
         if (rb != null)
         {
@@ -286,14 +301,73 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
             return;
         }
 
-        agent.stoppingDistance = stopDistance;
+        Vector3 chaseDestination = ResolveChaseDestination(target, targetKind);
+        bool shouldResolveOpenSpace = resolveOpenSpace && targetKind != ChaseTargetKind.Building;
+
+        agent.stoppingDistance = ResolveStoppingDistance(targetKind);
         RotateTowardsMovementOrTarget(target);
+        UpdateStuckRecovery(chaseDestination, shouldResolveOpenSpace);
 
         if (Time.time < nextUpdateTime)
             return;
 
         nextUpdateTime = Time.time + updateRate;
-        RequestDestination(target.position, targetChanged, resolveOpenSpace);
+        RequestDestination(chaseDestination, targetChanged, shouldResolveOpenSpace);
+    }
+
+    private Vector3 ResolveChaseDestination(Transform target, ChaseTargetKind targetKind)
+    {
+        if (target == null)
+            return transform.position;
+
+        if (targetKind != ChaseTargetKind.Building)
+            return target.position;
+
+        DefendableBuilding building = ResolveTargetBuildingFromTransform(target);
+
+        if (building == null)
+            return target.position;
+
+        float desiredApproachDistance = ResolveBuildingApproachDistance();
+
+        if (building.TryGetApproachPoint(transform.position, desiredApproachDistance, GetAreaMask(), out Vector3 approachPoint))
+            return approachPoint;
+
+        return target.position;
+    }
+
+    private DefendableBuilding ResolveTargetBuildingFromTransform(Transform target)
+    {
+        if (targetBuilding != null && !targetBuilding.IsDestroyed && targetBuilding.transform == target)
+            return targetBuilding;
+
+        DefendableBuilding building = target.GetComponent<DefendableBuilding>();
+
+        if (building != null && !building.IsDestroyed)
+            return building;
+
+        building = target.GetComponentInParent<DefendableBuilding>();
+
+        if (building != null && !building.IsDestroyed)
+            return building;
+
+        building = target.GetComponentInChildren<DefendableBuilding>();
+
+        return building != null && !building.IsDestroyed ? building : null;
+    }
+
+    private float ResolveBuildingApproachDistance()
+    {
+        float agentRadius = agent != null ? agent.radius : 0.5f;
+        return Mathf.Max(agentRadius + 0.25f, stopDistance * 0.5f);
+    }
+
+    private float ResolveStoppingDistance(ChaseTargetKind targetKind)
+    {
+        if (targetKind == ChaseTargetKind.Building)
+            return Mathf.Min(stopDistance, 0.35f);
+
+        return stopDistance;
     }
 
     private void UpdateRetreat(Transform target)
@@ -336,6 +410,7 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         }
 
         RotateTowardsVelocity();
+        UpdateStuckRecovery(spawnReturnDestination, false);
 
         if (Time.time < nextUpdateTime)
             return;
@@ -459,9 +534,14 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
             hasResolvedOpenSpaceDestination = false;
         }
 
-        agent.SetDestination(destination);
+        if (!TryResolveNavigableDestination(destination, out Vector3 navigableDestination))
+            return;
+
+        if (!agent.SetDestination(navigableDestination))
+            return;
+
         lastRawDestination = requestedDestination;
-        lastRequestedDestination = destination;
+        lastRequestedDestination = navigableDestination;
         hasRequestedDestination = true;
     }
 
@@ -485,6 +565,12 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
 
         if (!NavMesh.SamplePosition(destination, out NavMeshHit baseHit, openSpaceSearchRadius, GetAreaMask()))
             return destination;
+
+        float distanceToTarget = Vector3.Distance(transform.position, baseHit.position);
+        float nearTargetDistance = Mathf.Max(stopDistance + agent.radius, openSpaceMinClearance);
+
+        if (distanceToTarget <= nearTargetDistance && HasCompletePath(baseHit.position))
+            return baseHit.position;
 
         Vector3 bestPoint = baseHit.position;
         float bestScore = ScoreOpenSpaceCandidate(baseHit.position, destination);
@@ -526,6 +612,232 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         return hasRequestedDestination ? lastRequestedDestination : destination;
     }
 
+    private bool TryResolveNavigableDestination(Vector3 destination, out Vector3 navigableDestination)
+    {
+        navigableDestination = destination;
+
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh)
+            return false;
+
+        float sampleRadius = Mathf.Max(agent.radius * 2f, navMeshRecoveryRadius, openSpaceSearchRadius, 0.5f);
+
+        if (!NavMesh.SamplePosition(destination, out NavMeshHit hit, sampleRadius, GetAreaMask()))
+            return false;
+
+        if (HasReachablePath(hit.position, destinationValidationPath))
+        {
+            navigableDestination = hit.position;
+            return true;
+        }
+
+        if (TryFindReachableNearbyDestination(hit.position, sampleRadius, out navigableDestination))
+            return true;
+
+        if (hasRequestedDestination && HasReachablePath(lastRequestedDestination, destinationValidationPath))
+        {
+            navigableDestination = lastRequestedDestination;
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool TryFindReachableNearbyDestination(Vector3 center, float radius, out Vector3 reachableDestination)
+    {
+        reachableDestination = center;
+
+        int samples = Mathf.Max(8, openSpaceCandidateSamples);
+        float searchRadius = Mathf.Max(radius, agent != null ? agent.radius * 4f : 2f);
+        Vector3 bestPartialDestination = Vector3.zero;
+        bool hasPartialDestination = false;
+
+        for (int ring = 1; ring <= 3; ring++)
+        {
+            float ringRadius = searchRadius * ring / 3f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float angle = (360f / samples) * i;
+                Vector3 offset = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * ringRadius;
+                Vector3 candidate = center + offset;
+
+                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, ringRadius, GetAreaMask()))
+                    continue;
+
+                if (!agent.CalculatePath(hit.position, destinationValidationPath))
+                    continue;
+
+                if (destinationValidationPath.status == NavMeshPathStatus.PathComplete)
+                {
+                    reachableDestination = hit.position;
+                    return true;
+                }
+
+                if (!hasPartialDestination && destinationValidationPath.status == NavMeshPathStatus.PathPartial)
+                {
+                    bestPartialDestination = hit.position;
+                    hasPartialDestination = true;
+                }
+            }
+        }
+
+        if (!hasPartialDestination)
+            return false;
+
+        reachableDestination = bestPartialDestination;
+        return true;
+    }
+
+    private void UpdateStuckRecovery(Vector3 targetPosition, bool resolveOpenSpace)
+    {
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh || agent.pathPending)
+            return;
+
+        if (Time.time < nextStuckCheckTime)
+            return;
+
+        nextStuckCheckTime = Time.time + stuckCheckInterval;
+
+        Vector3 currentPosition = transform.position;
+        currentPosition.y = 0f;
+        Vector3 planarTargetPosition = targetPosition;
+        planarTargetPosition.y = 0f;
+
+        float sqrDistanceToTarget = (planarTargetPosition - currentPosition).sqrMagnitude;
+        float closeEnoughDistance = agent.stoppingDistance + Mathf.Max(agent.radius, 0.25f);
+
+        if (sqrDistanceToTarget <= closeEnoughDistance * closeEnoughDistance)
+        {
+            stuckElapsedTime = 0f;
+            return;
+        }
+
+        float movedDistance = Vector3.Distance(currentPosition, lastStuckCheckPosition);
+        lastStuckCheckPosition = currentPosition;
+
+        float remainingDistance = agent.remainingDistance;
+        bool hasUsefulRemainingDistance = agent.hasPath &&
+            !float.IsInfinity(remainingDistance) &&
+            remainingDistance > closeEnoughDistance;
+
+        Vector3 velocity = agent.velocity;
+        velocity.y = 0f;
+
+        Vector3 desiredVelocity = agent.desiredVelocity;
+        desiredVelocity.y = 0f;
+
+        bool wantsToMove = desiredVelocity.sqrMagnitude > stuckVelocityThreshold * stuckVelocityThreshold;
+        bool isNotMoving = velocity.sqrMagnitude <= stuckVelocityThreshold * stuckVelocityThreshold &&
+            movedDistance <= stuckDistanceEpsilon;
+        bool hasBadPath = !agent.hasPath || agent.pathStatus == NavMeshPathStatus.PathInvalid;
+
+        if (!hasBadPath && (!hasUsefulRemainingDistance || !wantsToMove || !isNotMoving))
+        {
+            stuckElapsedTime = 0f;
+            return;
+        }
+
+        stuckElapsedTime += stuckCheckInterval;
+
+        if (stuckElapsedTime < stuckRepathDelay || Time.time < nextStuckRepathTime)
+            return;
+
+        stuckElapsedTime = 0f;
+        nextStuckRepathTime = Time.time + stuckRepathDelay;
+
+        if (TryRedirectStuckEnemy(targetPosition, out Vector3 redirectDestination))
+        {
+            agent.SetDestination(redirectDestination);
+            lastRawDestination = targetPosition;
+            lastRequestedDestination = redirectDestination;
+            hasRequestedDestination = true;
+            hasResolvedOpenSpaceDestination = false;
+            return;
+        }
+
+        ResetDestinationState();
+        RequestDestination(targetPosition, true, resolveOpenSpace);
+    }
+
+    private bool TryRedirectStuckEnemy(Vector3 targetPosition, out Vector3 redirectDestination)
+    {
+        redirectDestination = Vector3.zero;
+
+        if (agent == null || !agent.enabled || !agent.isOnNavMesh)
+            return false;
+
+        Vector3 currentPosition = transform.position;
+        currentPosition.y = 0f;
+
+        Vector3 directionToTarget = targetPosition - currentPosition;
+        directionToTarget.y = 0f;
+
+        if (directionToTarget.sqrMagnitude < 0.01f)
+            return false;
+
+        Vector3 forward = directionToTarget.normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+        float currentDistanceToTarget = directionToTarget.magnitude;
+        float bestScore = float.MinValue;
+        Vector3 bestPartialDestination = Vector3.zero;
+        bool hasPartialDestination = false;
+        int samples = Mathf.Clamp(stuckRedirectCandidateSamples, 4, 32);
+        float searchRadius = Mathf.Max(stuckRedirectSearchRadius, agent.radius * 4f, 1f);
+
+        for (int ring = 1; ring <= 3; ring++)
+        {
+            float ringRadius = searchRadius * ring / 3f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = samples == 1 ? 0f : (float)i / (samples - 1);
+                float sideOffset = Mathf.Lerp(-ringRadius, ringRadius, t);
+                Vector3 candidate = currentPosition + (forward * ringRadius) + (right * sideOffset);
+
+                if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, ringRadius, GetAreaMask()))
+                    continue;
+
+                if (!agent.CalculatePath(hit.position, destinationValidationPath))
+                    continue;
+
+                Vector3 candidateOffsetToTarget = targetPosition - hit.position;
+                candidateOffsetToTarget.y = 0f;
+                float candidateDistanceToTarget = candidateOffsetToTarget.magnitude;
+
+                if (candidateDistanceToTarget >= currentDistanceToTarget - stuckDistanceEpsilon)
+                    continue;
+
+                float score = currentDistanceToTarget - candidateDistanceToTarget;
+
+                if (destinationValidationPath.status == NavMeshPathStatus.PathComplete)
+                {
+                    if (score <= bestScore)
+                        continue;
+
+                    bestScore = score;
+                    redirectDestination = hit.position;
+                    hasPartialDestination = true;
+                    continue;
+                }
+
+                if (destinationValidationPath.status == NavMeshPathStatus.PathPartial && !hasPartialDestination)
+                {
+                    bestPartialDestination = hit.position;
+                    hasPartialDestination = true;
+                }
+            }
+        }
+
+        if (bestScore > float.MinValue)
+            return true;
+
+        if (!hasPartialDestination)
+            return false;
+
+        redirectDestination = bestPartialDestination;
+        return true;
+    }
+
     private float ScoreOpenSpaceCandidate(Vector3 point, Vector3 requestedDestination)
     {
         if (!HasWideCompletePath(point))
@@ -557,6 +869,29 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
             return false;
 
         return openSpacePath.status == NavMeshPathStatus.PathComplete;
+    }
+
+    private bool HasCompletePath(Vector3 destination, NavMeshPath path)
+    {
+        if (agent == null || path == null)
+            return true;
+
+        if (!agent.CalculatePath(destination, path))
+            return false;
+
+        return path.status == NavMeshPathStatus.PathComplete;
+    }
+
+    private bool HasReachablePath(Vector3 destination, NavMeshPath path)
+    {
+        if (agent == null || path == null)
+            return true;
+
+        if (!agent.CalculatePath(destination, path))
+            return false;
+
+        return path.status == NavMeshPathStatus.PathComplete ||
+            path.status == NavMeshPathStatus.PathPartial;
     }
 
     private bool IsPathWideEnough(NavMeshPath path)
@@ -771,6 +1106,10 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         nextOpenSpaceResolveTime = 0f;
         lastRequestedDestination = Vector3.zero;
         lastRawDestination = Vector3.zero;
+        lastStuckCheckPosition = FlattenPosition(transform.position);
+        stuckElapsedTime = 0f;
+        nextStuckCheckTime = 0f;
+        nextStuckRepathTime = 0f;
     }
 
     private void EnsureRuntimeReferences()
@@ -794,6 +1133,11 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         {
             openSpacePath = new NavMeshPath();
         }
+
+        if (destinationValidationPath == null)
+        {
+            destinationValidationPath = new NavMeshPath();
+        }
     }
 
     private void ResetRuntimeState()
@@ -807,8 +1151,12 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         lastRequestedDestination = Vector3.zero;
         lastRawDestination = Vector3.zero;
         spawnReturnDestination = Vector3.zero;
+        lastStuckCheckPosition = FlattenPosition(transform.position);
         spawnReturnPoint = null;
         spawnReturnFeedback = null;
+        stuckElapsedTime = 0f;
+        nextStuckCheckTime = 0f;
+        nextStuckRepathTime = 0f;
         hasRequestedDestination = false;
         hasResolvedOpenSpaceDestination = false;
         isReturningToSpawn = false;
@@ -852,5 +1200,17 @@ public class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
         openSpaceRepathInterval = Mathf.Max(0f, openSpaceRepathInterval);
         spawnReturnArrivalDistance = Mathf.Max(0.1f, spawnReturnArrivalDistance);
         spawnReturnRepathInterval = Mathf.Max(0.05f, spawnReturnRepathInterval);
+        stuckCheckInterval = Mathf.Max(0.1f, stuckCheckInterval);
+        stuckVelocityThreshold = Mathf.Max(0.01f, stuckVelocityThreshold);
+        stuckDistanceEpsilon = Mathf.Max(0.01f, stuckDistanceEpsilon);
+        stuckRepathDelay = Mathf.Max(stuckCheckInterval, stuckRepathDelay);
+        stuckRedirectSearchRadius = Mathf.Max(0.5f, stuckRedirectSearchRadius);
+        stuckRedirectCandidateSamples = Mathf.Clamp(stuckRedirectCandidateSamples, 4, 32);
+    }
+
+    private Vector3 FlattenPosition(Vector3 position)
+    {
+        position.y = 0f;
+        return position;
     }
 }
