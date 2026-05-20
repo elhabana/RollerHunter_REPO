@@ -1,7 +1,5 @@
 using UnityEngine;
 
-using UnityEngine.UI;
-
 public class PlayerCombat : MonoBehaviour
 {
     [Header("References")]
@@ -14,6 +12,7 @@ public class PlayerCombat : MonoBehaviour
     private Camera currentCamera;
     private bool ignoreFirstLeftClick = true;
     private bool hasWarnedMissingReferences;
+    private bool? lastAutoAimCrosshairState;
 
     private void Awake()
     {
@@ -44,17 +43,17 @@ public class PlayerCombat : MonoBehaviour
     {
         if (crosshairCanvasRoot == null)
         {
-            crosshairCanvasRoot = FindRectTransformByName("UIPlayer", true);
+            crosshairCanvasRoot = GameplayReferenceCache.FindRectTransformByName("UIPlayer", transform.root);
         }
 
         if (freeCrosshair == null)
         {
-            freeCrosshair = FindRectTransformByName("Crosshair", false);
+            freeCrosshair = GameplayReferenceCache.FindRectTransformByName("Crosshair", crosshairCanvasRoot != null ? crosshairCanvasRoot : transform.root);
         }
 
         if (autoAimCrosshair == null)
         {
-            autoAimCrosshair = FindRectTransformByName("CrosshairAutoAim", false);
+            autoAimCrosshair = GameplayReferenceCache.FindRectTransformByName("CrosshairAutoAim", crosshairCanvasRoot != null ? crosshairCanvasRoot : transform.root);
         }
 
         WarnIfReferencesAreMissing();
@@ -86,15 +85,23 @@ public class PlayerCombat : MonoBehaviour
 
         bool shouldUseAutoAimCrosshair = currentWeapon.HasAutoAimTarget && currentCamera != null;
 
-        if (freeCrosshair != null)
+        if (lastAutoAimCrosshairState != shouldUseAutoAimCrosshair)
         {
-            freeCrosshair.gameObject.SetActive(!shouldUseAutoAimCrosshair);
+            if (freeCrosshair != null)
+            {
+                freeCrosshair.gameObject.SetActive(!shouldUseAutoAimCrosshair);
+            }
+
+            if (autoAimCrosshair != null)
+            {
+                autoAimCrosshair.gameObject.SetActive(shouldUseAutoAimCrosshair);
+            }
+
+            lastAutoAimCrosshairState = shouldUseAutoAimCrosshair;
         }
 
         if (autoAimCrosshair == null)
             return;
-
-        autoAimCrosshair.gameObject.SetActive(shouldUseAutoAimCrosshair);
 
         if (!shouldUseAutoAimCrosshair)
             return;
@@ -104,6 +111,7 @@ public class PlayerCombat : MonoBehaviour
         if (screenPoint.z <= 0f)
         {
             autoAimCrosshair.gameObject.SetActive(false);
+            lastAutoAimCrosshairState = false;
 
             if (freeCrosshair != null)
             {
@@ -122,67 +130,6 @@ public class PlayerCombat : MonoBehaviour
         {
             autoAimCrosshair.anchoredPosition = localPoint;
         }
-    }
-
-    private RectTransform FindRectTransformByName(string objectName, bool preferCanvasRoot)
-    {
-        RectTransform localMatch = FindRectTransformInHierarchy(transform.root, objectName);
-
-        if (localMatch != null)
-        {
-            return localMatch;
-        }
-
-        if (preferCanvasRoot)
-        {
-            Canvas[] canvases = FindObjectsByType<Canvas>(
-                FindObjectsInactive.Include,
-                FindObjectsSortMode.None
-            );
-
-            for (int i = 0; i < canvases.Length; i++)
-            {
-                RectTransform canvasMatch = FindRectTransformInHierarchy(canvases[i].transform, objectName);
-
-                if (canvasMatch != null)
-                {
-                    return canvasMatch;
-                }
-            }
-        }
-
-        RectTransform[] rectTransforms = FindObjectsByType<RectTransform>(
-            FindObjectsInactive.Include,
-            FindObjectsSortMode.None
-        );
-
-        for (int i = 0; i < rectTransforms.Length; i++)
-        {
-            if (rectTransforms[i] != null && rectTransforms[i].name == objectName)
-            {
-                return rectTransforms[i];
-            }
-        }
-
-        return null;
-    }
-
-    private RectTransform FindRectTransformInHierarchy(Transform root, string objectName)
-    {
-        if (root == null)
-            return null;
-
-        RectTransform[] rectTransforms = root.GetComponentsInChildren<RectTransform>(true);
-
-        for (int i = 0; i < rectTransforms.Length; i++)
-        {
-            if (rectTransforms[i] != null && rectTransforms[i].name == objectName)
-            {
-                return rectTransforms[i];
-            }
-        }
-
-        return null;
     }
 
     private void WarnIfReferencesAreMissing()

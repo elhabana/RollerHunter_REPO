@@ -94,6 +94,7 @@ public partial class WaveSpawner : MonoBehaviour
     private bool playerWasKilled;
     private int activeWaveNumber;
     private Wave activeWave;
+    private readonly List<DefendableBuilding> aliveBuildingsBuffer = new List<DefendableBuilding>(8);
 
     private void Awake()
     {

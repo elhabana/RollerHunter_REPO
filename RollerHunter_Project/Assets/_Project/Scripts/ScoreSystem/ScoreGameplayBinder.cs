@@ -8,6 +8,7 @@ public class ScoreGameplayBinder : MonoBehaviour
     [SerializeField] private DefendableBuilding[] defendableBuildings;
 
     private readonly HashSet<EnemyHealth> trackedEnemies = new HashSet<EnemyHealth>();
+    private readonly List<DefendableBuilding> aliveBuildingsBuffer = new List<DefendableBuilding>(8);
 
     private void Awake()
     {
@@ -70,7 +71,8 @@ public class ScoreGameplayBinder : MonoBehaviour
         if (defendableBuildings != null && defendableBuildings.Length > 0)
             return;
 
-        defendableBuildings = FindObjectsByType<DefendableBuilding>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        DefendableBuilding.GetAliveBuildings(aliveBuildingsBuffer);
+        defendableBuildings = aliveBuildingsBuffer.ToArray();
     }
 
     private void Subscribe()

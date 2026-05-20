@@ -25,6 +25,7 @@ public class PlayerHealthUI : MonoBehaviour
     private UILoading currentLoadingPanel;
     private float currentDamageAlpha;
     private float targetDamageAlpha;
+    private bool? lastLoadingVisibilityState;
 
     private void Awake()
     {
@@ -200,9 +201,14 @@ public class PlayerHealthUI : MonoBehaviour
             return;
 
         bool shouldShow = !IsLoadingScreenVisible();
+
+        if (lastLoadingVisibilityState == shouldShow)
+            return;
+
         healthCanvasGroup.alpha = shouldShow ? 1f : 0f;
         healthCanvasGroup.interactable = shouldShow;
         healthCanvasGroup.blocksRaycasts = shouldShow;
+        lastLoadingVisibilityState = shouldShow;
     }
 
     private bool IsLoadingScreenVisible()

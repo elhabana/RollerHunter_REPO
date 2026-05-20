@@ -35,7 +35,8 @@ public partial class WaveSpawner
 
             if (defendableBuildings == null || defendableBuildings.Length == 0)
             {
-                defendableBuildings = FindObjectsByType<DefendableBuilding>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                DefendableBuilding.GetAliveBuildings(aliveBuildingsBuffer);
+                defendableBuildings = aliveBuildingsBuffer.ToArray();
             }
         }
     }

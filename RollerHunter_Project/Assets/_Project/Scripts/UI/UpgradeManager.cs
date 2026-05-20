@@ -46,6 +46,7 @@ public partial class UpgradeManager : MonoBehaviour
     private readonly List<TextMeshProUGUI> optionValueLabels = new List<TextMeshProUGUI>(3);
     private readonly List<TextMeshProUGUI> optionButtonLabels = new List<TextMeshProUGUI>(3);
     private readonly List<GameObject> optionRoots = new List<GameObject>(3);
+    private UpgradeMenuView upgradeMenuView;
     private bool selectionMade;
     private bool previousCameraActive;
     private float previousTimeScale = 1f;

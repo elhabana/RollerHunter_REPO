@@ -106,13 +106,13 @@ public partial class EnemyChase
             return null;
 
         nextFallbackTargetResolveTime = Time.time + fallbackTargetRefreshInterval;
-        DefendableBuilding[] buildings = FindObjectsByType<DefendableBuilding>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        DefendableBuilding.GetAliveBuildings(aliveBuildingsBuffer);
         DefendableBuilding nearestBuilding = null;
         float nearestSqrDistance = float.MaxValue;
 
-        for (int i = 0; i < buildings.Length; i++)
+        for (int i = 0; i < aliveBuildingsBuffer.Count; i++)
         {
-            DefendableBuilding building = buildings[i];
+            DefendableBuilding building = aliveBuildingsBuffer[i];
 
             if (building == null || building.IsDestroyed)
                 continue;

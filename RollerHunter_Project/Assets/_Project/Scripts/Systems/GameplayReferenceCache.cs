@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -10,6 +11,8 @@ public static class GameplayReferenceCache
     private static UILoading loadingPanel;
     private static ScoreManager scoreManager;
     private static MainMenuMusicPlayer musicPlayer;
+    private static readonly Dictionary<string, GameObject> sceneObjectsByName = new Dictionary<string, GameObject>();
+    private static readonly Dictionary<string, RectTransform> rectTransformsByName = new Dictionary<string, RectTransform>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -27,6 +30,8 @@ public static class GameplayReferenceCache
         loadingPanel = null;
         scoreManager = null;
         musicPlayer = null;
+        sceneObjectsByName.Clear();
+        rectTransformsByName.Clear();
     }
 
     public static Camera GetActiveCamera()
@@ -139,6 +144,9 @@ public static class GameplayReferenceCache
         if (string.IsNullOrWhiteSpace(objectName))
             return null;
 
+        if (sceneObjectsByName.TryGetValue(objectName, out GameObject cachedObject) && cachedObject != null)
+            return cachedObject;
+
         Transform[] transforms = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
         for (int i = 0; i < transforms.Length; i++)
@@ -147,7 +155,47 @@ public static class GameplayReferenceCache
 
             if (candidate != null && candidate.name == objectName)
             {
+                sceneObjectsByName[objectName] = candidate.gameObject;
                 return candidate.gameObject;
+            }
+        }
+
+        return null;
+    }
+
+    public static RectTransform FindRectTransformByName(string objectName, Transform preferredRoot = null, bool includeInactive = true)
+    {
+        EnsureSubscribed();
+
+        if (string.IsNullOrWhiteSpace(objectName))
+            return null;
+
+        if (preferredRoot != null)
+        {
+            RectTransform localMatch = FindRectTransformInChildren(preferredRoot, objectName, includeInactive);
+
+            if (localMatch != null)
+                return localMatch;
+        }
+
+        string cacheKey = includeInactive ? objectName + "|inactive" : objectName + "|active";
+
+        if (rectTransformsByName.TryGetValue(cacheKey, out RectTransform cachedTransform) && cachedTransform != null)
+            return cachedTransform;
+
+        RectTransform[] rectTransforms = Object.FindObjectsByType<RectTransform>(
+            includeInactive ? FindObjectsInactive.Include : FindObjectsInactive.Exclude,
+            FindObjectsSortMode.None
+        );
+
+        for (int i = 0; i < rectTransforms.Length; i++)
+        {
+            RectTransform candidate = rectTransforms[i];
+
+            if (candidate != null && candidate.name == objectName)
+            {
+                rectTransformsByName[cacheKey] = candidate;
+                return candidate;
             }
         }
 
@@ -168,6 +216,26 @@ public static class GameplayReferenceCache
             if (candidate != null && candidate.name == objectName)
             {
                 return candidate.gameObject;
+            }
+        }
+
+        return null;
+    }
+
+    private static RectTransform FindRectTransformInChildren(Transform root, string objectName, bool includeInactive)
+    {
+        if (root == null || string.IsNullOrWhiteSpace(objectName))
+            return null;
+
+        RectTransform[] rectTransforms = root.GetComponentsInChildren<RectTransform>(includeInactive);
+
+        for (int i = 0; i < rectTransforms.Length; i++)
+        {
+            RectTransform candidate = rectTransforms[i];
+
+            if (candidate != null && candidate.name == objectName)
+            {
+                return candidate;
             }
         }
 

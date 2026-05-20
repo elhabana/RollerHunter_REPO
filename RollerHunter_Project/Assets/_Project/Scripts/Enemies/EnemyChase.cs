@@ -79,6 +79,7 @@ public partial class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
     private Transform activeTargetTransform;
     private SpawnPoint spawnReturnPoint;
     private EnemySpawnFeedback spawnReturnFeedback;
+    private readonly List<DefendableBuilding> aliveBuildingsBuffer = new List<DefendableBuilding>(8);
 
     public bool IsReturningToSpawn => isReturningToSpawn;
 
