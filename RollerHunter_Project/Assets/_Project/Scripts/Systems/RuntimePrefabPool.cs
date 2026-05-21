@@ -57,6 +57,14 @@ public class RuntimePrefabPool : MonoBehaviour
         return prefab == null ? 0 : Instance.GetAvailableCountInternal(prefab);
     }
 
+    public static void ClearAll()
+    {
+        if (instance == null)
+            return;
+
+        instance.ClearAllInternal();
+    }
+
     public void Release(PooledInstance pooledInstance)
     {
         if (pooledInstance == null || pooledInstance.SourcePrefab == null)
@@ -232,6 +240,36 @@ public class RuntimePrefabPool : MonoBehaviour
             pool.Enqueue(pooledInstance);
         }
 
+        compactBuffer.Clear();
+    }
+
+    private void ClearAllInternal()
+    {
+        PooledInstance[] pooledInstances = FindObjectsByType<PooledInstance>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None
+        );
+
+        for (int i = 0; i < pooledInstances.Length; i++)
+        {
+            PooledInstance pooledInstance = pooledInstances[i];
+
+            if (pooledInstance == null || pooledInstance.SourcePrefab == null)
+                continue;
+
+            Destroy(pooledInstance.gameObject);
+        }
+
+        foreach (Transform poolRoot in poolRoots.Values)
+        {
+            if (poolRoot != null)
+            {
+                Destroy(poolRoot.gameObject);
+            }
+        }
+
+        pools.Clear();
+        poolRoots.Clear();
         compactBuffer.Clear();
     }
 }

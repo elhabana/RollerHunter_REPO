@@ -44,19 +44,16 @@ public partial class GameOverMenuController
 
         if (loadingPanel == null)
         {
-            AsyncOperation fallbackOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
-
-            while (fallbackOperation != null && !fallbackOperation.isDone)
-            {
-                yield return null;
-            }
-
-            isLoadingScene = false;
-            yield break;
+            loadingPanel = UILoading.CreateRuntimeOverlay(loadingMessage);
         }
 
         loadingPanel.BeginPersistentTransition(loadingMessage);
         loadingPanel.SetProgress(0f);
+        yield return null;
+
+        RuntimePrefabPool.ClearAll();
+        loadingPanel.SetProgress(0.05f);
+        yield return null;
 
         AsyncOperation loadOperation = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
 
@@ -94,6 +91,68 @@ public partial class GameOverMenuController
             return loadingPanel;
 
         loadingPanel = GameplayReferenceCache.GetLoadingPanel();
+        if (CanShowLoadingPanel(loadingPanel))
+            return loadingPanel;
+
+        UILoading cameraLoadingPanel = FindLoadingPanelInMainCamera();
+        if (CanShowLoadingPanel(cameraLoadingPanel))
+        {
+            loadingPanel = cameraLoadingPanel;
+            return loadingPanel;
+        }
+
+        UILoading anyLoadingPanel = GameplayReferenceCache.FindFirst<UILoading>();
+        if (CanShowLoadingPanel(anyLoadingPanel))
+        {
+            loadingPanel = anyLoadingPanel;
+            return loadingPanel;
+        }
+
+        loadingPanel = null;
         return loadingPanel;
+    }
+
+    private static bool CanShowLoadingPanel(UILoading candidate)
+    {
+        return candidate != null && candidate.gameObject.activeInHierarchy;
+    }
+
+    private static UILoading FindLoadingPanelInMainCamera()
+    {
+        Camera mainCamera = Camera.main;
+
+        if (mainCamera != null)
+        {
+            UILoading loadingInMainCamera = mainCamera.GetComponentInChildren<UILoading>(true);
+
+            if (loadingInMainCamera != null)
+                return loadingInMainCamera;
+        }
+
+        Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int i = 0; i < cameras.Length; i++)
+        {
+            Camera candidate = cameras[i];
+
+            if (candidate == null || !IsMainCameraName(candidate.name))
+                continue;
+
+            UILoading loadingInCamera = candidate.GetComponentInChildren<UILoading>(true);
+
+            if (loadingInCamera != null)
+                return loadingInCamera;
+        }
+
+        return null;
+    }
+
+    private static bool IsMainCameraName(string cameraName)
+    {
+        if (string.IsNullOrWhiteSpace(cameraName))
+            return false;
+
+        string normalizedName = cameraName.Replace(" ", string.Empty).ToLowerInvariant();
+        return normalizedName == "maincamera";
     }
 }

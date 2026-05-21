@@ -4,6 +4,7 @@ public partial class CameraController : MonoBehaviour
 {
     private const float MinMouseSensitivity = 1f;
     private const float MaxMouseSensitivity = 200f;
+    public const string MouseSensitivityPrefsKey = "mouseSensitivity";
 
     public static bool CaptureMouseOnNextSceneLoad { get; set; }
     public static bool HideMouseOnNextSceneLoad { get; set; }
@@ -62,6 +63,8 @@ public partial class CameraController : MonoBehaviour
     private bool captureMouseWhenLoadingFinishes;
     private UILoading currentLoadingPanel;
 
+    public float CurrentMouseSensitivity => mouseSensitivity;
+
     private void Start()
     {
         ApplyConfigIfAssigned();
@@ -82,6 +85,7 @@ public partial class CameraController : MonoBehaviour
         }
 
         currentDistance = defaultDistance;
+        ApplySavedMouseSensitivity();
 
         if (CaptureMouseOnNextSceneLoad)
         {
@@ -132,6 +136,20 @@ public partial class CameraController : MonoBehaviour
             CaptureMouse();
         }
 
+        if (MainMenuOptions.IsGameplayOptionsOpen)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
+
+        if (!MainMenuOptions.WasEscapeHandledThisFrame &&
+            Input.GetKeyDown(KeyCode.Escape) &&
+            MainMenuOptions.TryOpenGameplayOptionsMenu(cameraTransform != null ? cameraTransform : transform))
+        {
+            return;
+        }
+
         UpdateMouseCapture();
         FollowTarget();
         RotateCamera();
@@ -153,6 +171,19 @@ public partial class CameraController : MonoBehaviour
     public void SetAimZoom(bool isActive)
     {
         isAimZoomActive = isActive;
+    }
+
+    public void SetMouseSensitivity(float value)
+    {
+        mouseSensitivity = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+    }
+
+    private void ApplySavedMouseSensitivity()
+    {
+        if (PlayerPrefs.HasKey(MouseSensitivityPrefsKey))
+        {
+            SetMouseSensitivity(PlayerPrefs.GetFloat(MouseSensitivityPrefsKey, mouseSensitivity));
+        }
     }
 
 }

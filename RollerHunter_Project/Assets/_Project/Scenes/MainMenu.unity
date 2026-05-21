@@ -3145,6 +3145,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8434fed62aeded042bf1477afc77c686, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuOptions
+  enableEscapeToggle: 1
+  pauseGameplayWhileOpen: 0
   optionsMenu: {fileID: 1850970637}
   mainMenu: {fileID: 927413653}
 --- !u!1 &933955622
@@ -4236,7 +4238,7 @@ GameObject:
   - component: {fileID: 1265010993}
   - component: {fileID: 1265010992}
   m_Layer: 0
-  m_Name: Image
+  m_Name: Mute
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6614,6 +6616,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8434fed62aeded042bf1477afc77c686, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuOptions
+  enableEscapeToggle: 1
+  pauseGameplayWhileOpen: 0
   optionsMenu: {fileID: 1850970637}
   mainMenu: {fileID: 927413653}
 --- !u!114 &1850970640

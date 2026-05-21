@@ -35,7 +35,8 @@ public partial class UIBuildingObjective
             {
                 root = slotRoot,
                 healthSlider = slider,
-                buildingNameText = FindSlotText(slotRoot, i)
+                buildingNameText = FindSlotText(slotRoot, i),
+                buildingNameKey = ResolveSlotBuildingNameKey(slotRoot)
             };
         }
 
@@ -81,6 +82,11 @@ public partial class UIBuildingObjective
                 slot.healthSlider = slot.root.GetComponentInChildren<Slider>(true);
             }
 
+            if (string.IsNullOrEmpty(slot.buildingNameKey))
+            {
+                slot.buildingNameKey = ResolveSlotBuildingNameKey(slot.root);
+            }
+
             if (slot.root != null)
             {
                 slot.canvasGroup = slot.root.GetComponent<CanvasGroup>();
@@ -91,12 +97,14 @@ public partial class UIBuildingObjective
                 }
             }
 
-            SetSlotVisible(slot, false);
+            SetSlotVisible(slot, slot.building != null);
         }
     }
 
     private void AssignBuildingsToSlots(IReadOnlyList<DefendableBuilding> buildings)
     {
+        List<DefendableBuilding> assignedBuildings = new List<DefendableBuilding>(healthSlots.Length);
+
         for (int i = 0; i < healthSlots.Length; i++)
         {
             BuildingHealthSlot slot = healthSlots[i];
@@ -104,7 +112,20 @@ public partial class UIBuildingObjective
             if (slot == null)
                 continue;
 
-            slot.building = buildings != null && i < buildings.Count ? buildings[i] : null;
+            DefendableBuilding matchedBuilding = FindBuildingForSlot(slot, buildings, assignedBuildings);
+
+            if (matchedBuilding == null && buildings != null && i < buildings.Count && !assignedBuildings.Contains(buildings[i]))
+            {
+                matchedBuilding = buildings[i];
+            }
+
+            slot.building = matchedBuilding;
+
+            if (slot.building != null && !assignedBuildings.Contains(slot.building))
+            {
+                assignedBuildings.Add(slot.building);
+            }
+
             slot.hasBeenRevealed = slot.building != null;
             SetSlotVisible(slot, slot.hasBeenRevealed);
         }
@@ -142,6 +163,22 @@ public partial class UIBuildingObjective
             if (slot != null && slot.building == building)
             {
                 return slot;
+            }
+        }
+
+        string buildingKey = GetBuildingNameKey(building);
+
+        if (!string.IsNullOrEmpty(buildingKey))
+        {
+            for (int i = 0; i < healthSlots.Length; i++)
+            {
+                BuildingHealthSlot slot = healthSlots[i];
+
+                if (slot != null && slot.buildingNameKey == buildingKey)
+                {
+                    slot.building = building;
+                    return slot;
+                }
             }
         }
 
@@ -195,17 +232,233 @@ public partial class UIBuildingObjective
             slot.root.SetActive(true);
         }
 
+        bool shouldShow = visible || slot.building != null || slot.hasBeenRevealed;
+
         if (slot.canvasGroup != null)
         {
-            slot.canvasGroup.alpha = visible ? 1f : 0f;
-            slot.canvasGroup.interactable = visible;
-            slot.canvasGroup.blocksRaycasts = visible;
+            slot.canvasGroup.alpha = shouldShow ? 1f : 0f;
+            slot.canvasGroup.interactable = shouldShow;
+            slot.canvasGroup.blocksRaycasts = shouldShow;
             return;
         }
 
         if (slot.root != null)
         {
-            slot.root.SetActive(visible);
+            slot.root.SetActive(shouldShow);
         }
+    }
+
+    private DefendableBuilding FindBuildingForSlot(
+        BuildingHealthSlot slot,
+        IReadOnlyList<DefendableBuilding> preferredBuildings,
+        List<DefendableBuilding> assignedBuildings)
+    {
+        if (slot == null || string.IsNullOrEmpty(slot.buildingNameKey))
+            return null;
+
+        DefendableBuilding building = FindBuildingByKey(slot.buildingNameKey, preferredBuildings, assignedBuildings);
+
+        if (building != null)
+            return building;
+
+        DefendableBuilding[] sceneBuildings = Object.FindObjectsByType<DefendableBuilding>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None
+        );
+
+        return FindBuildingByKey(slot.buildingNameKey, sceneBuildings, assignedBuildings);
+    }
+
+    private DefendableBuilding FindBuildingByKey(
+        string buildingKey,
+        IReadOnlyList<DefendableBuilding> buildings,
+        List<DefendableBuilding> assignedBuildings)
+    {
+        if (string.IsNullOrEmpty(buildingKey) || buildings == null)
+            return null;
+
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            DefendableBuilding building = buildings[i];
+
+            if (building == null || assignedBuildings.Contains(building))
+                continue;
+
+            if (GetBuildingNameKey(building) == buildingKey)
+            {
+                return building;
+            }
+        }
+
+        return null;
+    }
+
+    private string ResolveSlotBuildingNameKey(GameObject slotRoot)
+    {
+        string rootKey = ResolveSlotBuildingNameKeyFromRoot(slotRoot);
+
+        if (!string.IsNullOrEmpty(rootKey))
+        {
+            return rootKey;
+        }
+
+        Image image = FindSlotIdentifierImage(slotRoot);
+
+        if (image == null)
+            return string.Empty;
+
+        return NormalizeBuildingName(RemoveImagePrefix(image.name));
+    }
+
+    private string ResolveSlotBuildingNameKeyFromRoot(GameObject slotRoot)
+    {
+        if (slotRoot == null)
+            return string.Empty;
+
+        string normalizedRootName = NormalizeBuildingName(slotRoot.name);
+        const string vidaPrefix = "vida";
+
+        if (normalizedRootName.StartsWith(vidaPrefix) && normalizedRootName.Length > vidaPrefix.Length)
+        {
+            return normalizedRootName.Substring(vidaPrefix.Length);
+        }
+
+        return string.Empty;
+    }
+
+    private Image FindSlotIdentifierImage(GameObject slotRoot)
+    {
+        Transform searchRoot = root != null ? root.transform : transform;
+        Transform slotTransform = slotRoot != null ? slotRoot.transform : searchRoot;
+        Image[] images = searchRoot.GetComponentsInChildren<Image>(true);
+        Image bestImage = null;
+        int bestDistance = int.MaxValue;
+
+        for (int i = 0; i < images.Length; i++)
+        {
+            Image image = images[i];
+
+            if (image == null)
+                continue;
+
+            string normalizedName = NormalizeBuildingName(image.name);
+
+            if (!normalizedName.StartsWith("imagen") || normalizedName.Length <= "imagen".Length)
+                continue;
+
+            int distance = GetHierarchyDistance(slotTransform, image.transform);
+
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestImage = image;
+            }
+        }
+
+        return bestImage;
+    }
+
+    private string RemoveImagePrefix(string imageName)
+    {
+        string trimmedName = imageName != null ? imageName.Trim() : string.Empty;
+
+        if (trimmedName.StartsWith("imagen ", System.StringComparison.OrdinalIgnoreCase))
+        {
+            return trimmedName.Substring("imagen ".Length);
+        }
+
+        if (trimmedName.StartsWith("imagen_", System.StringComparison.OrdinalIgnoreCase) ||
+            trimmedName.StartsWith("imagen-", System.StringComparison.OrdinalIgnoreCase))
+        {
+            return trimmedName.Substring("imagen_".Length);
+        }
+
+        string normalizedName = NormalizeBuildingName(trimmedName);
+
+        if (normalizedName.StartsWith("imagen") && normalizedName.Length > "imagen".Length)
+        {
+            return normalizedName.Substring("imagen".Length);
+        }
+
+        return trimmedName;
+    }
+
+    private string GetBuildingNameKey(DefendableBuilding building)
+    {
+        if (building == null)
+            return string.Empty;
+
+        string displayNameKey = NormalizeBuildingName(building.DisplayName);
+
+        if (!string.IsNullOrEmpty(displayNameKey))
+            return displayNameKey;
+
+        return NormalizeBuildingName(building.gameObject.name);
+    }
+
+    private string NormalizeBuildingName(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+
+        System.Text.StringBuilder builder = new System.Text.StringBuilder(value.Length);
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            char character = char.ToLowerInvariant(value[i]);
+
+            if (char.IsLetterOrDigit(character))
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private int GetHierarchyDistance(Transform left, Transform right)
+    {
+        if (left == null || right == null)
+            return int.MaxValue;
+
+        Transform commonAncestor = FindCommonAncestor(left, right);
+
+        if (commonAncestor == null)
+            return int.MaxValue;
+
+        return GetDistanceToAncestor(left, commonAncestor) + GetDistanceToAncestor(right, commonAncestor);
+    }
+
+    private Transform FindCommonAncestor(Transform left, Transform right)
+    {
+        for (Transform leftCursor = left; leftCursor != null; leftCursor = leftCursor.parent)
+        {
+            for (Transform rightCursor = right; rightCursor != null; rightCursor = rightCursor.parent)
+            {
+                if (leftCursor == rightCursor)
+                {
+                    return leftCursor;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private int GetDistanceToAncestor(Transform transform, Transform ancestor)
+    {
+        int distance = 0;
+
+        for (Transform cursor = transform; cursor != null; cursor = cursor.parent)
+        {
+            if (cursor == ancestor)
+            {
+                return distance;
+            }
+
+            distance++;
+        }
+
+        return int.MaxValue;
     }
 }

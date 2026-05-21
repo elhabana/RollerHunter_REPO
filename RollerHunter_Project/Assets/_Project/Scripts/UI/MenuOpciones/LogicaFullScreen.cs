@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,25 +5,51 @@ public class LogicaFullScreen : MonoBehaviour
 {
     public Toggle toggle;
 
-    void Start()
+    private void Awake()
     {
-        if (Screen.fullScreen)
+        ResolveReferences();
+    }
+
+    private void OnEnable()
+    {
+        ResolveReferences();
+
+        if (toggle != null)
         {
-            toggle.isOn = true;
-        }
-        else
-        {
-            toggle.isOn = false;
+            toggle.onValueChanged.RemoveListener(ActivarPantallaCompleta);
+            toggle.onValueChanged.AddListener(ActivarPantallaCompleta);
+            toggle.SetIsOnWithoutNotify(Screen.fullScreen);
         }
     }
 
-    void Update()
+    private void OnDisable()
     {
+        if (toggle != null)
+        {
+            toggle.onValueChanged.RemoveListener(ActivarPantallaCompleta);
+        }
+    }
 
+    private void Start()
+    {
+        if (toggle != null)
+        {
+            toggle.SetIsOnWithoutNotify(Screen.fullScreen);
+        }
     }
 
     public void ActivarPantallaCompleta(bool pantallaCompleta)
     {
         Screen.fullScreen = pantallaCompleta;
+    }
+
+    private void ResolveReferences()
+    {
+        if (toggle == null)
+        {
+            toggle = GetComponent<Toggle>() ??
+                GetComponentInChildren<Toggle>(true) ??
+                GetComponentInParent<Toggle>();
+        }
     }
 }

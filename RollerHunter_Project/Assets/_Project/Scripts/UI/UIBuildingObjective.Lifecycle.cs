@@ -41,12 +41,11 @@ public partial class UIBuildingObjective
         AssignBuildingsToSlots(displayedBuildings);
         RefreshAllSlots();
         RevealAssignedSlots();
+        SubscribeToAssignedSlotBuildings();
 
         if (currentBuilding != null)
         {
-            currentBuilding.OnHealthChanged += HandleBuildingHealthChanged;
-            currentBuilding.OnDestroyed += HandleBuildingHealthChanged;
-            subscribedBuildings.Add(currentBuilding);
+            SubscribeToBuilding(currentBuilding);
         }
     }
 
@@ -70,6 +69,7 @@ public partial class UIBuildingObjective
         AssignBuildingsToSlots(displayedBuildings);
         RefreshAllSlots();
         RevealAssignedSlots();
+        SubscribeToAssignedSlotBuildings();
 
         if (buildings == null)
             return;
@@ -81,22 +81,14 @@ public partial class UIBuildingObjective
             if (building == null)
                 continue;
 
-            building.OnHealthChanged -= HandleBuildingHealthChanged;
-            building.OnHealthChanged += HandleBuildingHealthChanged;
-            building.OnDestroyed -= HandleBuildingHealthChanged;
-            building.OnDestroyed += HandleBuildingHealthChanged;
-            subscribedBuildings.Add(building);
+            SubscribeToBuilding(building);
         }
     }
 
     public void Hide()
     {
-        UnsubscribeFromCurrentBuilding();
-        displayedBuildings.Clear();
-        currentBuilding = null;
-        AssignBuildingsToSlots(displayedBuildings);
         RefreshAllSlots();
-        SetVisible(false);
+        RevealAssignedSlots();
     }
 
     private void HandleBuildingHealthChanged(DefendableBuilding building)
@@ -132,6 +124,35 @@ public partial class UIBuildingObjective
         }
 
         root.SetActive(visible);
+    }
+
+    private void SubscribeToAssignedSlotBuildings()
+    {
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            BuildingHealthSlot slot = healthSlots[i];
+
+            if (slot == null || slot.building == null)
+                continue;
+
+            SubscribeToBuilding(slot.building);
+        }
+    }
+
+    private void SubscribeToBuilding(DefendableBuilding building)
+    {
+        if (building == null)
+            return;
+
+        building.OnHealthChanged -= HandleBuildingHealthChanged;
+        building.OnHealthChanged += HandleBuildingHealthChanged;
+        building.OnDestroyed -= HandleBuildingHealthChanged;
+        building.OnDestroyed += HandleBuildingHealthChanged;
+
+        if (!subscribedBuildings.Contains(building))
+        {
+            subscribedBuildings.Add(building);
+        }
     }
 
     private void UnsubscribeFromCurrentBuilding()

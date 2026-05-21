@@ -17,6 +17,7 @@ public partial class UIBuildingObjective : MonoBehaviour
         [System.NonSerialized] public DefendableBuilding building;
         [System.NonSerialized] public CanvasGroup canvasGroup;
         [System.NonSerialized] public bool hasBeenRevealed;
+        [System.NonSerialized] public string buildingNameKey;
     }
 
     [Header("Behavior")]
