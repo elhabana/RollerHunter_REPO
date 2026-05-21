@@ -23,6 +23,11 @@ public class PlayerAnimationController : MonoBehaviour
     [SerializeField] private float aimingIdleSpeedThreshold = 0.25f;
     [SerializeField] private float aimingForwardDotThreshold = 0.35f;
 
+    [Header("Shooting State")]
+    [SerializeField] private string shootingStateName = "rig|Idle_Shooting";
+    [SerializeField] private float shootingCrossFadeDuration = 0.03f;
+    [SerializeField] private float shootingFallbackDuration = 0.45f;
+
     [Header("Skate Playback")]
     [SerializeField] private float skateStartSpeedThreshold = 0.5f;
     [SerializeField] private float skateStopSpeedThreshold = 0.25f;
@@ -39,8 +44,11 @@ public class PlayerAnimationController : MonoBehaviour
 
     private float currentSkatePlaybackSpeed = 1f;
     private float landingLockEndTime;
+    private float shootingAnimationEndTime;
+    private float shootingAnimationDuration;
     private bool isSkating;
     private bool isJumpSequenceActive;
+    private bool isShootingAnimationActive;
     private bool hasSkatePlaybackSpeedParameter;
     private int currentStateHash;
 
@@ -62,26 +70,37 @@ public class PlayerAnimationController : MonoBehaviour
         }
 
         hasSkatePlaybackSpeedParameter = HasFloatParameter(animator, SkatePlaybackSpeedId);
+        shootingAnimationDuration = ResolveClipLength(shootingStateName, shootingFallbackDuration);
         currentStateHash = Animator.StringToHash(idleStateName);
         SetSkatePlaybackSpeed(minSkatePlaybackSpeed);
     }
 
     private void OnEnable()
     {
-        if (playerMovement == null)
-            return;
+        if (playerMovement != null)
+        {
+            playerMovement.Jumped += HandleJumped;
+            playerMovement.Landed += HandleLanded;
+        }
 
-        playerMovement.Jumped += HandleJumped;
-        playerMovement.Landed += HandleLanded;
+        if (weaponShooter != null)
+        {
+            weaponShooter.OnShotFired += HandleShotFired;
+        }
     }
 
     private void OnDisable()
     {
-        if (playerMovement == null)
-            return;
+        if (playerMovement != null)
+        {
+            playerMovement.Jumped -= HandleJumped;
+            playerMovement.Landed -= HandleLanded;
+        }
 
-        playerMovement.Jumped -= HandleJumped;
-        playerMovement.Landed -= HandleLanded;
+        if (weaponShooter != null)
+        {
+            weaponShooter.OnShotFired -= HandleShotFired;
+        }
     }
 
     private void Update()
@@ -94,6 +113,16 @@ public class PlayerAnimationController : MonoBehaviour
         if (isJumpSequenceActive || !playerMovement.IsGrounded || Time.time < landingLockEndTime)
             return;
 
+        if (isShootingAnimationActive)
+        {
+            if (Time.time < shootingAnimationEndTime)
+                return;
+
+            isShootingAnimationActive = false;
+            ReturnFromShootingState();
+            return;
+        }
+
         UpdateGroundedState();
     }
 
@@ -101,6 +130,7 @@ public class PlayerAnimationController : MonoBehaviour
     {
         isSkating = false;
         isJumpSequenceActive = true;
+        isShootingAnimationActive = false;
         landingLockEndTime = 0f;
         CrossFadeTo(jumpStateName, jumpCrossFadeDuration);
     }
@@ -109,8 +139,19 @@ public class PlayerAnimationController : MonoBehaviour
     {
         isSkating = false;
         isJumpSequenceActive = false;
+        isShootingAnimationActive = false;
         landingLockEndTime = Time.time + landingLockTime;
         CrossFadeTo(landStateName, landCrossFadeDuration);
+    }
+
+    private void HandleShotFired(WeaponShooter.ShotFeedbackData shotData)
+    {
+        if (animator == null || playerMovement == null || !playerMovement.IsGrounded)
+            return;
+
+        isShootingAnimationActive = true;
+        shootingAnimationEndTime = Time.time + shootingAnimationDuration;
+        CrossFadeTo(shootingStateName, shootingCrossFadeDuration, true);
     }
 
     private void UpdateGroundedState()
@@ -162,6 +203,46 @@ public class PlayerAnimationController : MonoBehaviour
         return slideAimingStateName;
     }
 
+    private void ReturnFromShootingState()
+    {
+        if (playerMovement == null)
+            return;
+
+        float planarSpeed = playerMovement.CurrentPlanarSpeed;
+
+        if (weaponShooter != null && weaponShooter.IsAiming)
+        {
+            CrossFadeTo(ResolveAimingState(planarSpeed), groundedCrossFadeDuration);
+            return;
+        }
+
+        isSkating = false;
+        CrossFadeTo(idleStateName, groundedCrossFadeDuration);
+    }
+
+    private float ResolveClipLength(string stateName, float fallbackDuration)
+    {
+        if (animator == null || animator.runtimeAnimatorController == null || string.IsNullOrWhiteSpace(stateName))
+            return Mathf.Max(0.01f, fallbackDuration);
+
+        string clipName = stateName.Contains("|")
+            ? stateName.Substring(stateName.LastIndexOf('|') + 1)
+            : stateName;
+
+        AnimationClip[] clips = animator.runtimeAnimatorController.animationClips;
+        for (int i = 0; i < clips.Length; i++)
+        {
+            AnimationClip clip = clips[i];
+            if (clip == null)
+                continue;
+
+            if (clip.name == stateName || clip.name == clipName)
+                return Mathf.Max(0.01f, clip.length);
+        }
+
+        return Mathf.Max(0.01f, fallbackDuration);
+    }
+
     private void UpdateSkatePlaybackSpeed()
     {
         float speedRatio = speedForMaxSkatePlayback > 0.01f
@@ -200,11 +281,11 @@ public class PlayerAnimationController : MonoBehaviour
         return false;
     }
 
-    private void CrossFadeTo(string stateName, float duration)
+    private void CrossFadeTo(string stateName, float duration, bool forceRestart = false)
     {
         int stateHash = Animator.StringToHash(stateName);
 
-        if (currentStateHash == stateHash)
+        if (!forceRestart && currentStateHash == stateHash)
             return;
 
         currentStateHash = stateHash;
