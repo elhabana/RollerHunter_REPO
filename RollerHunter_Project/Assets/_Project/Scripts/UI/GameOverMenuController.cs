@@ -24,7 +24,7 @@ public partial class GameOverMenuController : MonoBehaviour
     [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     [Header("Loading")]
-    [SerializeField] private string loadingMessage = "Cargando...";
+    [SerializeField] private string loadingMessage = "Loading...";
     [SerializeField] [Range(0.1f, 0.9f)] private float sceneLoadProgressShare = 0.65f;
 
     [Header("Behavior")]

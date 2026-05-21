@@ -8,7 +8,7 @@ public partial class GameOverMenuController
     {
         if (string.IsNullOrWhiteSpace(sceneName))
         {
-            Debug.LogWarning("No hay nombre de escena configurado para este boton.");
+            Debug.LogWarning("No scene name is configured for this button.");
             return;
         }
 
@@ -59,7 +59,7 @@ public partial class GameOverMenuController
 
         if (loadOperation == null)
         {
-            Debug.LogWarning("No se pudo iniciar la recarga async de gameplay.");
+            Debug.LogWarning("Could not start async gameplay reload.");
             loadingPanel.HideAndReleasePersistentTransition();
             isLoadingScene = false;
             yield break;

@@ -37,16 +37,16 @@ public partial class UpgradeManager
             return;
 
         List<Transform> panelCandidates = new List<Transform>(Mathf.Max(1, optionSlotsToShow));
-        CollectDirectUpgradePanelCandidates(upgradesMenuRoot.transform, panelCandidates);
+        Transform optionsRoot = ResolveUpgradeOptionsRoot();
+
+        if (optionsRoot != null)
+        {
+            CollectDirectUpgradePanelCandidates(optionsRoot, panelCandidates);
+        }
 
         if (panelCandidates.Count == 0)
         {
-            Transform nestedOptionsRoot = FindChildByName(upgradesMenuRoot.transform, "Upgrades");
-
-            if (nestedOptionsRoot != null && nestedOptionsRoot != upgradesMenuRoot.transform)
-            {
-                CollectDirectUpgradePanelCandidates(nestedOptionsRoot, panelCandidates);
-            }
+            CollectDirectUpgradePanelCandidates(upgradesMenuRoot.transform, panelCandidates);
         }
 
         panelCandidates.Sort(CompareUpgradePanels);
@@ -74,6 +74,26 @@ public partial class UpgradeManager
         }
     }
 
+    private Transform ResolveUpgradeOptionsRoot()
+    {
+        Transform cameraRoot = upgradesCameraObject != null ? upgradesCameraObject.transform : null;
+        Transform optionsRoot = FindChildByName(cameraRoot, "Upgrades");
+
+        if (optionsRoot != null)
+        {
+            return optionsRoot;
+        }
+
+        optionsRoot = FindChildByName(upgradesMenuRoot != null ? upgradesMenuRoot.transform : null, "Upgrades");
+
+        if (optionsRoot != null)
+        {
+            return optionsRoot;
+        }
+
+        return upgradesMenuRoot != null ? upgradesMenuRoot.transform : null;
+    }
+
     private void CollectDirectUpgradePanelCandidates(Transform root, List<Transform> panelCandidates)
     {
         if (root == null || panelCandidates == null)
@@ -99,6 +119,11 @@ public partial class UpgradeManager
 
         if (normalizedName.StartsWith("upgrades") ||
             normalizedName.Contains("background") ||
+            normalizedName.Contains("border") ||
+            normalizedName.Contains("borde") ||
+            normalizedName.Contains("frame") ||
+            normalizedName.Contains("marco") ||
+            normalizedName.Contains("outline") ||
             normalizedName.Contains("fade") ||
             normalizedName.Contains("text"))
             return false;

@@ -35,7 +35,7 @@ public partial class GameOverMenuController
     {
         Time.timeScale = 1f;
         Application.Quit();
-        Debug.Log("Saliendo del juego...");
+        Debug.Log("Quitting game...");
     }
 
     public void ShowGameOverFromExternal()

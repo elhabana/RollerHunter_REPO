@@ -8,8 +8,16 @@ using UnityEngine.UI;
 
 public partial class UpgradeManager : MonoBehaviour
 {
+    private enum UpgradeCategory
+    {
+        Damage,
+        Health,
+        Speed
+    }
+
     private struct UpgradeOption
     {
+        public UpgradeCategory Category;
         public string Title;
         public string Description;
         public Action Apply;

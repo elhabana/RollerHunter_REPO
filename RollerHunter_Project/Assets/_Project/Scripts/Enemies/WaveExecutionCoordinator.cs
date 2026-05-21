@@ -69,21 +69,21 @@ public sealed class WaveExecutionCoordinator
     {
         if (spawnPoints == null || spawnPoints.Length == 0)
         {
-            Debug.LogWarning("No hay SpawnPoints asignados");
+            Debug.LogWarning("No SpawnPoints assigned.");
             CancelActiveWaveState();
             yield break;
         }
 
         if (wave == null)
         {
-            Debug.LogWarning("La wave es null. Indice: " + waveIndex);
+            Debug.LogWarning("Wave is null. Index: " + waveIndex);
             CancelActiveWaveState();
             yield break;
         }
 
         if (wave.enemyPrefab == null)
         {
-            Debug.LogWarning("La wave '" + wave.waveName + "' no tiene enemyPrefab");
+            Debug.LogWarning("Wave '" + wave.waveName + "' has no enemyPrefab.");
             CancelActiveWaveState();
             yield break;
         }
@@ -99,7 +99,7 @@ public sealed class WaveExecutionCoordinator
 
         if (selectedTargetBuildings == null || selectedTargetBuildings.Count == 0)
         {
-            Debug.LogWarning("No queda ningun edificio con vida para iniciar la wave '" + wave.waveName + "'.");
+            Debug.LogWarning("No alive buildings remain to start wave '" + wave.waveName + "'.");
             CancelActiveWaveState();
             onWaveAborted?.Invoke();
             yield break;
@@ -166,7 +166,7 @@ public sealed class WaveExecutionCoordinator
             if (!TryResolveSpawnPosition(spawnPoint, out spawnPosition))
             {
                 string spawnPointName = spawnPoint != null ? spawnPoint.name : "null";
-                Debug.LogWarning("El SpawnPoint '" + spawnPointName + "' no esta sobre una NavMesh valida.");
+                Debug.LogWarning("SpawnPoint '" + spawnPointName + "' is not on a valid NavMesh.");
                 PendingSpawnsInCurrentWave--;
                 enemyIndex++;
                 yield return new WaitForSeconds(wave.timeBetweenSpawns);
@@ -191,7 +191,7 @@ public sealed class WaveExecutionCoordinator
 
             if (enemyObject == null)
             {
-                Debug.LogWarning("No se pudo crear el enemigo de la wave '" + wave.waveName + "'.");
+                Debug.LogWarning("Could not create an enemy for wave '" + wave.waveName + "'.");
                 PendingSpawnsInCurrentWave--;
                 enemyIndex++;
                 yield return new WaitForSeconds(wave.timeBetweenSpawns);
@@ -226,7 +226,7 @@ public sealed class WaveExecutionCoordinator
             }
             else
             {
-                Debug.LogWarning("El enemigo instanciado no tiene EnemyHealth: " + enemyObject.name);
+                Debug.LogWarning("The instantiated enemy has no EnemyHealth: " + enemyObject.name);
             }
 
             PendingSpawnsInCurrentWave--;

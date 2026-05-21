@@ -28,7 +28,7 @@ public static class LeaderboardStorage
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("No se pudo cargar la tabla de puntuaciones: " + exception.Message);
+            Debug.LogWarning("Could not load the leaderboard: " + exception.Message);
             return new ScoreData();
         }
     }
@@ -60,7 +60,7 @@ public static class LeaderboardStorage
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("No se pudo guardar la tabla de puntuaciones: " + exception.Message);
+            Debug.LogWarning("Could not save the leaderboard: " + exception.Message);
         }
     }
 

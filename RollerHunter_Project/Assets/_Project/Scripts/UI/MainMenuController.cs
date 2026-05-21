@@ -9,7 +9,7 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private UILoading loadingPanel;
 
     [Header("Loading")]
-    [SerializeField] private string loadingMessage = "Cargando...";
+    [SerializeField] private string loadingMessage = "Loading...";
     [SerializeField] [Range(0.1f, 0.9f)] private float sceneLoadProgressShare = 0.65f;
 
     [Header("Player")]
@@ -43,7 +43,7 @@ public class MainMenuController : MonoBehaviour
 
         if (string.IsNullOrWhiteSpace(gameplaySceneName))
         {
-            Debug.LogWarning("No hay escena de gameplay configurada en MainMenuController.");
+            Debug.LogWarning("No gameplay scene is configured in MainMenuController.");
             return;
         }
 
@@ -53,7 +53,7 @@ public class MainMenuController : MonoBehaviour
     public void QuitGame()
     {
         Application.Quit();
-        Debug.Log("Saliendo del juego...");
+        Debug.Log("Quitting game...");
     }
 
     private System.Collections.IEnumerator LoadGameplayAsyncCoroutine()
@@ -67,7 +67,7 @@ public class MainMenuController : MonoBehaviour
 
         if (loadingPanel == null)
         {
-            Debug.LogWarning("MainMenuController no encuentra UILoading en la escena. Se cargara Gameplay sin mostrar panel de carga.", this);
+            Debug.LogWarning("MainMenuController could not find UILoading in the scene. Gameplay will load without showing a loading panel.", this);
 
             AsyncOperation fallbackOperation = SceneManager.LoadSceneAsync(gameplaySceneName, LoadSceneMode.Single);
 
@@ -87,7 +87,7 @@ public class MainMenuController : MonoBehaviour
 
         if (loadOperation == null)
         {
-            Debug.LogWarning("No se pudo iniciar la carga async de la escena de gameplay.");
+            Debug.LogWarning("Could not start async loading for the gameplay scene.");
             loadingPanel.HideAndReleasePersistentTransition();
             isLoadingGameplay = false;
             yield break;

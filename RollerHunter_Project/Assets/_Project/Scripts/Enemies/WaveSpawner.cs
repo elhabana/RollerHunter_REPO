@@ -120,7 +120,7 @@ public partial class WaveSpawner : MonoBehaviour
 
             if (continuingSceneTransition)
             {
-                loadingPanel.UpdateMessage("Cargando...");
+                loadingPanel.UpdateMessage("Loading...");
             }
             else
             {

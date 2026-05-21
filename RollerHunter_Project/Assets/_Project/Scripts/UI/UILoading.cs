@@ -15,7 +15,7 @@ public class UILoading : MonoBehaviour
     [SerializeField] private CanvasGroup raycastBlocker;
 
     [Header("Content")]
-    [SerializeField] private string message = "Cargando...";
+    [SerializeField] private string message = "Loading...";
     [SerializeField] private bool showOnAwake = true;
     [SerializeField] private float minimumVisibleDuration = 1f;
     [SerializeField] private bool hideSiblingUiDuringLoading = false;
@@ -240,7 +240,7 @@ public class UILoading : MonoBehaviour
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;
         text.fontSize = 42f;
-        text.text = string.IsNullOrWhiteSpace(customMessage) ? "Cargando..." : customMessage;
+        text.text = string.IsNullOrWhiteSpace(customMessage) ? "Loading..." : customMessage;
 
         GameObject sliderObject = new GameObject("LoadingSlider", typeof(RectTransform), typeof(Slider), typeof(Image));
         sliderObject.transform.SetParent(panel.transform, false);
@@ -277,7 +277,7 @@ public class UILoading : MonoBehaviour
         loading.loadingText = text;
         loading.progressSlider = slider;
         loading.raycastBlocker = canvasGroup;
-        loading.message = string.IsNullOrWhiteSpace(customMessage) ? "Cargando..." : customMessage;
+        loading.message = string.IsNullOrWhiteSpace(customMessage) ? "Loading..." : customMessage;
         return loading;
     }
 
@@ -367,7 +367,7 @@ public class UILoading : MonoBehaviour
             return;
 
         Debug.LogWarning(
-            "UILoading tiene referencias sin resolver. Revisa LoadingPanel y Slider en el inspector.",
+            "UILoading has unresolved references. Check LoadingPanel and Slider in the inspector.",
             this
         );
         hasWarnedMissingReferences = true;

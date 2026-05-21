@@ -211,7 +211,7 @@ public partial class UIBuildingObjective
 
         if (slot.buildingNameText != null)
         {
-            slot.buildingNameText.text = slot.building != null ? slot.building.DisplayName : string.Empty;
+            slot.buildingNameText.text = slot.building != null ? ResolveDisplayBuildingName(slot.building) : string.Empty;
         }
 
         if (slot.healthSlider == null)
@@ -394,6 +394,82 @@ public partial class UIBuildingObjective
             return displayNameKey;
 
         return NormalizeBuildingName(building.gameObject.name);
+    }
+
+    private string ResolveDisplayBuildingName(DefendableBuilding building)
+    {
+        if (building == null)
+            return string.Empty;
+
+        string displayName = building.DisplayName;
+        string normalizedName = NormalizeBuildingName(displayName);
+
+        switch (normalizedName)
+        {
+            case "casaniko":
+                return "Niko House";
+            case "fabela":
+                return "Favela";
+            case "estatua":
+                return "Statue";
+            case "fuerza":
+                return "Power";
+            case "tienda":
+                return "Shop";
+            case "toro":
+                return "Bull";
+            case "velocidad":
+                return "Speed";
+        }
+
+        if (normalizedName.StartsWith("edificio"))
+        {
+            string buildingNumber = ExtractFirstNumberAfterWord(displayName, "edificio");
+
+            if (!string.IsNullOrEmpty(buildingNumber))
+            {
+                return "Building " + buildingNumber;
+            }
+
+            return "Building";
+        }
+
+        if (normalizedName.StartsWith("estatua"))
+        {
+            return "Statue";
+        }
+
+        return displayName;
+    }
+
+    private string ExtractFirstNumberAfterWord(string value, string word)
+    {
+        if (string.IsNullOrWhiteSpace(value) || string.IsNullOrWhiteSpace(word))
+            return string.Empty;
+
+        int wordIndex = value.IndexOf(word, System.StringComparison.OrdinalIgnoreCase);
+
+        if (wordIndex < 0)
+            return string.Empty;
+
+        int startIndex = wordIndex + word.Length;
+
+        while (startIndex < value.Length && !char.IsDigit(value[startIndex]))
+        {
+            startIndex++;
+        }
+
+        if (startIndex >= value.Length)
+            return string.Empty;
+
+        int endIndex = startIndex;
+
+        while (endIndex < value.Length && char.IsDigit(value[endIndex]))
+        {
+            endIndex++;
+        }
+
+        return value.Substring(startIndex, endIndex - startIndex);
     }
 
     private string NormalizeBuildingName(string value)

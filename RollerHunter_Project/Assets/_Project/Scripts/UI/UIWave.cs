@@ -60,7 +60,7 @@ public class UIWave : MonoBehaviour
 
         if (waveText != null)
         {
-            waveText.text = "Ronda " + waveNumber;
+            waveText.text = "Round " + waveNumber;
         }
 
         SetTutorialVisible(waveNumber == 1);

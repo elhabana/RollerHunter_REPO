@@ -21,9 +21,10 @@ public partial class UpgradeManager
             if (button == null)
                 continue;
 
-            UpgradeOption option = pool.Count > 0
-                ? TakeRandomOption(pool)
-                : BuildFallbackOption();
+            UpgradeCategory category = ResolveSlotCategory(i);
+            UpgradeOption option = TakeRandomOption(pool, category, out UpgradeOption categoryOption)
+                ? categoryOption
+                : BuildFallbackOption(category);
 
             if (titleLabel != null)
             {
@@ -75,51 +76,16 @@ public partial class UpgradeManager
 
     private List<UpgradeOption> BuildUpgradePool()
     {
-        List<UpgradeOption> pool = new List<UpgradeOption>(6);
+        List<UpgradeOption> pool = new List<UpgradeOption>(3);
 
         if (weaponShooter != null)
         {
             pool.Add(new UpgradeOption
             {
-                Title = "Municion pesada",
-                Description = "+12% dano",
+                Category = UpgradeCategory.Damage,
+                Title = "Damage",
+                Description = "+12% damage",
                 Apply = () => weaponShooter.ApplyDamageMultiplier(1.12f)
-            });
-            pool.Add(new UpgradeOption
-            {
-                Title = "Gatillo rapido",
-                Description = "+10% cadencia",
-                Apply = () => weaponShooter.ApplyFireRateMultiplier(0.9f)
-            });
-            pool.Add(new UpgradeOption
-            {
-                Title = "Enfoque",
-                Description = "+8% autoapuntado y +4% dano",
-                Apply = () =>
-                {
-                    weaponShooter.ApplyAutoAimRangeMultiplier(1.08f);
-                    weaponShooter.ApplyDamageMultiplier(1.04f);
-                }
-            });
-        }
-
-        if (playerMovement != null)
-        {
-            pool.Add(new UpgradeOption
-            {
-                Title = "Patines ligeros",
-                Description = "+8% velocidad",
-                Apply = () => playerMovement.ApplyMoveSpeedMultiplier(1.08f)
-            });
-        }
-
-        if (playerDash != null)
-        {
-            pool.Add(new UpgradeOption
-            {
-                Title = "Dash explosivo",
-                Description = "+12% impulso, -10% recarga",
-                Apply = () => playerDash.ApplyDashUpgrade(1.12f, 0.9f, 1.05f)
             });
         }
 
@@ -127,31 +93,101 @@ public partial class UpgradeManager
         {
             pool.Add(new UpgradeOption
             {
-                Title = "Blindaje",
-                Description = "+15 vida maxima y cura",
+                Category = UpgradeCategory.Health,
+                Title = "Armor",
+                Description = "+15 max health and heal",
                 Apply = () => playerHealth.ApplyMaxHealthBonus(15f, true)
+            });
+        }
+
+        if (playerMovement != null)
+        {
+            pool.Add(new UpgradeOption
+            {
+                Category = UpgradeCategory.Speed,
+                Title = "Speed",
+                Description = "+8% speed",
+                Apply = () => playerMovement.ApplyMoveSpeedMultiplier(1.08f)
             });
         }
 
         return pool;
     }
 
-    private UpgradeOption TakeRandomOption(List<UpgradeOption> pool)
+    private UpgradeCategory ResolveSlotCategory(int slotIndex)
     {
-        int index = UnityEngine.Random.Range(0, pool.Count);
-        UpgradeOption option = pool[index];
-        pool.RemoveAt(index);
-        return option;
+        switch (slotIndex % 3)
+        {
+            case 0:
+                return UpgradeCategory.Damage;
+            case 1:
+                return UpgradeCategory.Health;
+            default:
+                return UpgradeCategory.Speed;
+        }
     }
 
-    private UpgradeOption BuildFallbackOption()
+    private bool TakeRandomOption(List<UpgradeOption> pool, UpgradeCategory category, out UpgradeOption option)
+    {
+        int matches = 0;
+
+        for (int i = 0; i < pool.Count; i++)
+        {
+            if (pool[i].Category == category)
+            {
+                matches++;
+            }
+        }
+
+        if (matches == 0)
+        {
+            option = default;
+            return false;
+        }
+
+        int selectedMatch = UnityEngine.Random.Range(0, matches);
+
+        for (int i = 0; i < pool.Count; i++)
+        {
+            if (pool[i].Category != category)
+                continue;
+
+            if (selectedMatch == 0)
+            {
+                option = pool[i];
+                pool.RemoveAt(i);
+                return true;
+            }
+
+            selectedMatch--;
+        }
+
+        option = default;
+        return false;
+    }
+
+    private UpgradeOption BuildFallbackOption(UpgradeCategory category)
     {
         return new UpgradeOption
         {
-            Title = "Ajuste tactico",
-            Description = "Los enemigos escalan suavemente",
+            Category = category,
+            Title = "Upgrade Unavailable",
+            Description = ResolveFallbackDescription(category),
             Apply = () => { }
         };
+    }
+
+    private string ResolveFallbackDescription(UpgradeCategory category)
+    {
+        switch (category)
+        {
+            case UpgradeCategory.Damage:
+                return "No damage upgrade available";
+            case UpgradeCategory.Health:
+                return "No health upgrade available";
+            default:
+                return "No speed upgrade available";
+        }
     }
 
     private void SelectUpgrade(UpgradeOption option)
