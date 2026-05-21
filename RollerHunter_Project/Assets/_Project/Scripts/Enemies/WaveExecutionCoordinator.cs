@@ -105,13 +105,13 @@ public sealed class WaveExecutionCoordinator
             yield break;
         }
 
+        if (beforeMusicChange != null)
+        {
+            yield return beforeMusicChange(wave.musicClip, waveNumber);
+        }
+
         if (musicPlayer != null && wave.musicClip != null)
         {
-            if (beforeMusicChange != null)
-            {
-                yield return beforeMusicChange(wave.musicClip, waveNumber);
-            }
-
             musicPlayer.FadeToClip(wave.musicClip, roundMusicVolume);
         }
 

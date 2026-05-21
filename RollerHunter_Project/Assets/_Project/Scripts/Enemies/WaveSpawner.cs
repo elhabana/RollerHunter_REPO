@@ -164,6 +164,7 @@ public partial class WaveSpawner : MonoBehaviour
 
     [Header("Upgrades")]
     [SerializeField] private UpgradeManager upgradeManager;
+    [SerializeField] [Min(1)] private int roundsBetweenUpgrades = 2;
 
     public event Action<EnemySpawnData> OnEnemySpawned;
     public event Action<int> OnWaveCompleted;
@@ -400,7 +401,10 @@ public partial class WaveSpawner : MonoBehaviour
     private IEnumerator HandleBeforeMusicChange(AudioClip nextClip, int waveNumber)
     {
         bool musicWillChange = nextClip != null && nextClip != lastWaveMusicClip;
-        bool canOfferUpgrade = waveNumber > 1 && musicWillChange && upgradeManager != null;
+        int completedRounds = waveNumber - 1;
+        bool canOfferUpgrade = upgradeManager != null &&
+            completedRounds > 0 &&
+            completedRounds % Mathf.Max(1, roundsBetweenUpgrades) == 0;
 
         if (canOfferUpgrade)
         {
