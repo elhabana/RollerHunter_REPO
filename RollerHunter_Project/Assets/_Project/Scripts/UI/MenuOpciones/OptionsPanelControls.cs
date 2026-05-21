@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class OptionsPanelControls : MonoBehaviour
+public partial class OptionsPanelControls : MonoBehaviour
 {
     private const float DefaultMouseSensitivity = 70f;
     private const float MinMouseSensitivity = 1f;
@@ -42,6 +42,22 @@ public class OptionsPanelControls : MonoBehaviour
 
     private void OnDisable()
     {
+        RemoveControlListeners();
+    }
+
+    private void ConfigureControls()
+    {
+        ResolveReferences();
+        BringPanelToFront();
+        ConfigureSensitivitySlider();
+        ConfigureVolumeSlider();
+        ConfigureFullscreenToggle();
+        ConfigureExitButton();
+        UpdateLabels();
+    }
+
+    private void RemoveControlListeners()
+    {
         if (sensitivitySlider != null)
         {
             sensitivitySlider.onValueChanged.RemoveListener(SetSensitivity);
@@ -61,84 +77,6 @@ public class OptionsPanelControls : MonoBehaviour
         {
             exitButton.onClick.RemoveListener(CloseOptionsPanel);
         }
-    }
-
-    private void ConfigureControls()
-    {
-        ResolveReferences();
-        BringPanelToFront();
-        ConfigureSensitivitySlider();
-        ConfigureVolumeSlider();
-        ConfigureFullscreenToggle();
-        ConfigureExitButton();
-        UpdateLabels();
-    }
-
-    private void ResolveReferences()
-    {
-        if (menuOptions == null)
-        {
-            menuOptions = GetComponent<MainMenuOptions>() ??
-                GetComponentInParent<MainMenuOptions>(true) ??
-                Object.FindFirstObjectByType<MainMenuOptions>(FindObjectsInactive.Include);
-        }
-
-        if (cameraController == null)
-        {
-            cameraController = GameplayReferenceCache.GetCameraController();
-        }
-
-        Slider[] sliders = GetComponentsInChildren<Slider>(true);
-
-        if (sensitivitySlider == null)
-        {
-            sensitivitySlider = FindSliderByName(sliders, "sensib") ??
-                FindSliderByName(sliders, "brillo") ??
-                FindSliderByName(sliders, "sensitivity") ??
-                GetSliderByIndex(sliders, 0);
-        }
-
-        if (volumeSlider == null || volumeSlider == sensitivitySlider)
-        {
-            volumeSlider = FindSliderByName(sliders, "volumen") ??
-                FindSliderByName(sliders, "volume") ??
-                GetFirstDifferentSlider(sliders, sensitivitySlider);
-        }
-
-        if (fullscreenToggle == null)
-        {
-            fullscreenToggle = GetComponentInChildren<Toggle>(true);
-        }
-
-        if (exitButton == null)
-        {
-            exitButton = FindButtonByName("exit") ??
-                FindButtonByName("salir") ??
-                FindButtonByName("cerrar") ??
-                FindButtonByName("back");
-        }
-
-        if (muteImage == null)
-        {
-            LogicaVolumen volumeLogic = GetComponentInChildren<LogicaVolumen>(true);
-
-            if (volumeLogic != null)
-            {
-                muteImage = volumeLogic.imagenMute;
-            }
-        }
-
-        volumeLogics = GetComponentsInChildren<LogicaVolumen>(true);
-
-        if (muteImage == null)
-        {
-            muteImage = FindImageByName("mute") ??
-                FindImageByName("mudo") ??
-                FindImageByName("silencio") ??
-                FindMuteImageNearVolumeSlider();
-        }
-
-        muteImages = FindMuteImages();
     }
 
     private void ConfigureSensitivitySlider()
@@ -218,30 +156,12 @@ public class OptionsPanelControls : MonoBehaviour
         PlayerPrefs.SetFloat(VolumePrefsKey, volume);
         AudioListener.volume = volume;
         UpdateVolumeLogicMuteImages(volume);
-        UpdateMuteImage(volume);
+        UpdateMuteImages(volume);
     }
 
     private void SetFullscreen(bool fullscreen)
     {
         Screen.fullScreen = fullscreen;
-    }
-
-    private void CloseOptionsPanel()
-    {
-        if (menuOptions == null)
-        {
-            menuOptions = GetComponent<MainMenuOptions>() ??
-                GetComponentInParent<MainMenuOptions>(true);
-        }
-
-        if (menuOptions != null)
-        {
-            menuOptions.CloseOptionsMenu();
-        }
-        else
-        {
-            gameObject.SetActive(false);
-        }
     }
 
     private void UpdateLabels()
@@ -271,221 +191,5 @@ public class OptionsPanelControls : MonoBehaviour
                 label.text = "Pantalla completa";
             }
         }
-    }
-
-    private void BringPanelToFront()
-    {
-        transform.SetAsLastSibling();
-
-        if (optionsCanvas == null)
-        {
-            optionsCanvas = GetComponent<Canvas>();
-        }
-
-        if (optionsCanvas == null)
-        {
-            optionsCanvas = gameObject.AddComponent<Canvas>();
-        }
-
-        Canvas parentCanvas = transform.parent != null
-            ? transform.parent.GetComponentInParent<Canvas>()
-            : null;
-
-        if (parentCanvas != null)
-        {
-            optionsCanvas.renderMode = parentCanvas.renderMode;
-            optionsCanvas.worldCamera = parentCanvas.worldCamera;
-            optionsCanvas.planeDistance = parentCanvas.planeDistance;
-            optionsCanvas.sortingLayerID = parentCanvas.sortingLayerID;
-        }
-
-        optionsCanvas.overrideSorting = true;
-        optionsCanvas.sortingOrder = OptionsSortingOrder;
-
-        if (GetComponent<GraphicRaycaster>() == null)
-        {
-            gameObject.AddComponent<GraphicRaycaster>();
-        }
-
-        if (optionsCanvasGroup == null)
-        {
-            optionsCanvasGroup = GetComponent<CanvasGroup>();
-        }
-
-        if (optionsCanvasGroup == null)
-        {
-            optionsCanvasGroup = gameObject.AddComponent<CanvasGroup>();
-        }
-
-        optionsCanvasGroup.alpha = 1f;
-        optionsCanvasGroup.interactable = true;
-        optionsCanvasGroup.blocksRaycasts = true;
-    }
-
-    private void UpdateMuteImage(float volume)
-    {
-        bool muted = volume <= 0.0001f;
-
-        if (muteImage != null)
-        {
-            muteImage.enabled = muted;
-            muteImage.gameObject.SetActive(muted);
-        }
-
-        if (muteImages == null)
-            return;
-
-        for (int i = 0; i < muteImages.Length; i++)
-        {
-            Image image = muteImages[i];
-
-            if (image == null)
-                continue;
-
-            image.enabled = muted;
-            image.gameObject.SetActive(muted);
-        }
-    }
-
-    private Slider FindSliderByName(Slider[] sliders, string namePart)
-    {
-        for (int i = 0; i < sliders.Length; i++)
-        {
-            Slider slider = sliders[i];
-
-            if (slider != null && slider.name.ToLowerInvariant().Contains(namePart))
-            {
-                return slider;
-            }
-        }
-
-        return null;
-    }
-
-    private Slider GetSliderByIndex(Slider[] sliders, int index)
-    {
-        return sliders != null && index >= 0 && index < sliders.Length ? sliders[index] : null;
-    }
-
-    private Slider GetFirstDifferentSlider(Slider[] sliders, Slider excludedSlider)
-    {
-        for (int i = 0; i < sliders.Length; i++)
-        {
-            if (sliders[i] != null && sliders[i] != excludedSlider)
-            {
-                return sliders[i];
-            }
-        }
-
-        return null;
-    }
-
-    private Button FindButtonByName(string namePart)
-    {
-        Button[] buttons = GetComponentsInChildren<Button>(true);
-
-        for (int i = 0; i < buttons.Length; i++)
-        {
-            Button button = buttons[i];
-
-            if (button != null && button.name.ToLowerInvariant().Contains(namePart))
-            {
-                return button;
-            }
-        }
-
-        return null;
-    }
-
-    private Image FindImageByName(string namePart)
-    {
-        Image[] images = GetComponentsInChildren<Image>(true);
-
-        for (int i = 0; i < images.Length; i++)
-        {
-            Image image = images[i];
-
-            if (image != null && image.name.ToLowerInvariant().Contains(namePart))
-            {
-                return image;
-            }
-        }
-
-        return null;
-    }
-
-    private Image[] FindMuteImages()
-    {
-        Image[] images = GetComponentsInChildren<Image>(true);
-        System.Collections.Generic.List<Image> matches = new System.Collections.Generic.List<Image>();
-
-        if (muteImage != null)
-        {
-            matches.Add(muteImage);
-        }
-
-        for (int i = 0; i < images.Length; i++)
-        {
-            Image image = images[i];
-
-            if (image == null)
-                continue;
-
-            string lowerName = image.name.ToLowerInvariant();
-
-            if ((lowerName.Contains("mute") || lowerName.Contains("mudo") || lowerName.Contains("silencio")) &&
-                !matches.Contains(image))
-            {
-                matches.Add(image);
-            }
-        }
-
-        return matches.ToArray();
-    }
-
-    private void UpdateVolumeLogicMuteImages(float volume)
-    {
-        if (volumeLogics == null)
-            return;
-
-        for (int i = 0; i < volumeLogics.Length; i++)
-        {
-            LogicaVolumen volumeLogic = volumeLogics[i];
-
-            if (volumeLogic == null)
-                continue;
-
-            volumeLogic.sliderValue = volume;
-            volumeLogic.RevisarSiEstoyMute();
-
-            if (muteImage == null && volumeLogic.imagenMute != null)
-            {
-                muteImage = volumeLogic.imagenMute;
-            }
-        }
-    }
-
-    private Image FindMuteImageNearVolumeSlider()
-    {
-        if (volumeSlider == null)
-            return null;
-
-        Transform searchRoot = volumeSlider.transform.parent != null
-            ? volumeSlider.transform.parent
-            : volumeSlider.transform;
-
-        Image[] images = searchRoot.GetComponentsInChildren<Image>(true);
-
-        for (int i = 0; i < images.Length; i++)
-        {
-            Image image = images[i];
-
-            if (image == null || image.GetComponentInParent<Slider>(true) == volumeSlider)
-                continue;
-
-            return image;
-        }
-
-        return null;
     }
 }
