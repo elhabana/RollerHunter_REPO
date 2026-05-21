@@ -5,6 +5,7 @@ public class PlayerMovement : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private Transform cameraTransform;
+    [SerializeField] private WeaponShooter weaponShooter;
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 14f;
@@ -21,6 +22,11 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] [Range(0f, 1f)] private float reverseTurnSpeedRetention = 0.2f;
     [SerializeField] private float turnSpeedLossDeceleration = 28f;
     [SerializeField] private float airControlPercent = 0.55f;
+
+    [Header("Aiming Movement")]
+    [SerializeField] [Range(0f, 1f)] private float aimingSpeedMultiplier = 0.7f;
+    [SerializeField] [Min(0f)] private float aimingAcceleration = 60f;
+    [SerializeField] [Min(0f)] private float aimingDeceleration = 70f;
 
     [Header("Jump")]
     [SerializeField] private float jumpForce = 7f;
@@ -44,6 +50,7 @@ public class PlayerMovement : MonoBehaviour
     public bool IsGrounded => isGrounded;
     public bool IsOnPath => isOnPath;
     public bool HasMoveInput => moveInput.sqrMagnitude > 0.01f;
+    public bool IsAimingMovementActive => weaponShooter != null && weaponShooter.IsAiming && isGrounded;
     public float CurrentPlanarSpeed => GetHorizontalVelocity().magnitude;
     public Vector3 CurrentPlanarVelocity => GetHorizontalVelocity();
     public event Action Jumped;
@@ -52,12 +59,25 @@ public class PlayerMovement : MonoBehaviour
     private void Awake()
     {
         NormalizePathTag();
+        NormalizeAimingMovementSettings();
+
+        if (weaponShooter == null)
+        {
+            weaponShooter = GetComponentInChildren<WeaponShooter>(true);
+        }
+
         rb = GetComponent<Rigidbody>();
 
         if (rb != null)
         {
             rb.interpolation = RigidbodyInterpolation.Interpolate;
         }
+    }
+
+    private void OnValidate()
+    {
+        NormalizePathTag();
+        NormalizeAimingMovementSettings();
     }
 
     private void Update()
@@ -111,7 +131,15 @@ public class PlayerMovement : MonoBehaviour
         float currentMoveSpeed = isOnPath ? moveSpeed * pathSpeedMultiplier : moveSpeed;
         Vector3 newHorizontalVelocity;
 
-        if (moveDirection.sqrMagnitude < 0.001f)
+        if (IsAimingMovementActive)
+        {
+            newHorizontalVelocity = ResolveAimingHorizontalVelocity(
+                currentHorizontalVelocity,
+                currentMoveSpeed,
+                controlFactor
+            );
+        }
+        else if (moveDirection.sqrMagnitude < 0.001f)
         {
             newHorizontalVelocity = Vector3.MoveTowards(
                 currentHorizontalVelocity,
@@ -172,6 +200,31 @@ public class PlayerMovement : MonoBehaviour
             newHorizontalVelocity.x,
             rb.linearVelocity.y,
             newHorizontalVelocity.z
+        );
+    }
+
+    private Vector3 ResolveAimingHorizontalVelocity(
+        Vector3 currentHorizontalVelocity,
+        float currentMoveSpeed,
+        float controlFactor)
+    {
+        float aimingMoveSpeed = currentMoveSpeed * aimingSpeedMultiplier;
+
+        if (moveDirection.sqrMagnitude < 0.001f)
+        {
+            return Vector3.MoveTowards(
+                currentHorizontalVelocity,
+                Vector3.zero,
+                aimingDeceleration * controlFactor * Time.fixedDeltaTime
+            );
+        }
+
+        Vector3 targetVelocity = moveDirection * aimingMoveSpeed * moveInput.magnitude;
+
+        return Vector3.MoveTowards(
+            currentHorizontalVelocity,
+            targetVelocity,
+            aimingAcceleration * controlFactor * Time.fixedDeltaTime
         );
     }
 
@@ -309,5 +362,12 @@ public class PlayerMovement : MonoBehaviour
         {
             pathTag = "Caminos";
         }
+    }
+
+    private void NormalizeAimingMovementSettings()
+    {
+        aimingSpeedMultiplier = Mathf.Clamp01(aimingSpeedMultiplier);
+        aimingAcceleration = Mathf.Max(0f, aimingAcceleration);
+        aimingDeceleration = Mathf.Max(0f, aimingDeceleration);
     }
 }

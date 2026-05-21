@@ -62,6 +62,9 @@ public class PlayerSkateMovementVFX : MonoBehaviour
 
     private bool ShouldActivate()
     {
+        if (playerMovement.IsAimingMovementActive)
+            return false;
+
         if (requireGrounded && !playerMovement.IsGrounded)
             return false;
 
