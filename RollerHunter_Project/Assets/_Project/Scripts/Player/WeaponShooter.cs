@@ -99,6 +99,8 @@ public partial class WeaponShooter : MonoBehaviour
         {
             cameraController = playerCamera.GetComponentInParent<CameraController>();
         }
+
+        InitializeSlingshotAnimator();
     }
 
     private void OnValidate()
@@ -115,6 +117,7 @@ public partial class WeaponShooter : MonoBehaviour
     public void SetAiming(bool aiming)
     {
         isAiming = aiming;
+        UpdateSlingshotAnimatorAiming(false);
 
         if (cameraController != null)
         {

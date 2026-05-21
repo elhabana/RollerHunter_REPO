@@ -189,6 +189,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   showDebugShots: 0
+  slingshotAnimator: {fileID: 0}
+  slingshotScalerName: TirachinasScaler
+  slingshotAimParameterName: IsAiming
   nearbyEnemyAlertRadius: 12
   alertedEnemyCountRange: {x: 3, y: 5}
   alertedEnemyChaseDuration: 6
@@ -328,10 +331,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SlingshotVisualController
   weaponShooter: {fileID: 8918955227896333263}
   aimPivot: {fileID: 5550934792892794901}
-  slingshotAnimator: {fileID: 0}
-  aimStateName: Mango|Shoot
-  pullSpeed: 6
-  releaseSpeed: 12
   rotationSpeed: 18
   localAimAxis: {x: 0, y: 0, z: 1}
   localUpAxis: {x: 0, y: 1, z: 0}

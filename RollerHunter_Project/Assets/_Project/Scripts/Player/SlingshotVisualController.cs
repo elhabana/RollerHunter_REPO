@@ -5,12 +5,6 @@ public class SlingshotVisualController : MonoBehaviour
     [Header("References")]
     [SerializeField] private WeaponShooter weaponShooter;
     [SerializeField] private Transform aimPivot;
-    [SerializeField] private Animator slingshotAnimator;
-
-    [Header("Animation")]
-    [SerializeField] private string aimStateName = "Mango|Shoot";
-    [SerializeField] private float pullSpeed = 6f;
-    [SerializeField] private float releaseSpeed = 12f;
 
     [Header("Aim Rotation")]
     [SerializeField] private float rotationSpeed = 18f;
@@ -19,9 +13,6 @@ public class SlingshotVisualController : MonoBehaviour
     [SerializeField] private Vector3 rotationOffsetEuler;
     [SerializeField] private bool returnToRestRotation = true;
 
-    private int aimStateHash;
-    private float pull01;
-    private bool isReleasing;
     private Quaternion restLocalRotation;
 
     private void Awake()
@@ -36,70 +27,12 @@ public class SlingshotVisualController : MonoBehaviour
             aimPivot = transform;
         }
 
-        if (slingshotAnimator == null)
-        {
-            slingshotAnimator = GetComponentInChildren<Animator>(true);
-        }
-
-        aimStateHash = Animator.StringToHash(aimStateName);
         restLocalRotation = aimPivot.localRotation;
-        SamplePullAnimation();
-    }
-
-    private void OnEnable()
-    {
-        if (weaponShooter != null)
-        {
-            weaponShooter.OnShotFired += HandleShotFired;
-        }
-    }
-
-    private void OnDisable()
-    {
-        if (weaponShooter != null)
-        {
-            weaponShooter.OnShotFired -= HandleShotFired;
-        }
-    }
-
-    private void Update()
-    {
-        UpdatePullAmount();
-        SamplePullAnimation();
     }
 
     private void LateUpdate()
     {
         UpdateAimRotation();
-    }
-
-    private void HandleShotFired(WeaponShooter.ShotFeedbackData shotData)
-    {
-        isReleasing = true;
-    }
-
-    private void UpdatePullAmount()
-    {
-        bool wantsPulled = weaponShooter != null && weaponShooter.IsAiming && !isReleasing;
-        float targetPull = wantsPulled ? 1f : 0f;
-        float speed = isReleasing ? releaseSpeed : pullSpeed;
-
-        pull01 = Mathf.MoveTowards(pull01, targetPull, speed * Time.deltaTime);
-
-        if (isReleasing && pull01 <= 0f)
-        {
-            isReleasing = false;
-        }
-    }
-
-    private void SamplePullAnimation()
-    {
-        if (slingshotAnimator == null || string.IsNullOrWhiteSpace(aimStateName))
-            return;
-
-        slingshotAnimator.speed = 0f;
-        slingshotAnimator.Play(aimStateHash, 0, Mathf.Clamp01(pull01));
-        slingshotAnimator.Update(0f);
     }
 
     private void UpdateAimRotation()
