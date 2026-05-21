@@ -7,35 +7,57 @@ public partial class WeaponShooter
         if (!shotData.HasHit)
             return false;
 
-        if (TryApplyDamage(shotData.HitCollider))
+        if (TryApplyDamage(shotData.HitCollider, shotData))
             return true;
 
-        return ApplyDamageToTargetRoot(shotData.TargetRoot);
+        return ApplyDamageToTargetRoot(shotData.TargetRoot, shotData);
     }
 
-    private bool TryApplyDamage(Collider sourceCollider)
+    private bool TryApplyDamage(Collider sourceCollider, ShotFeedbackData shotData)
     {
         IDamageable damageable = ResolveDamageable(sourceCollider);
 
         if (!CanDamageTarget(damageable))
             return false;
 
-        damageable.TakeDamage(damage);
+        ApplyDamage(damageable, shotData);
         AlertNearbyEnemiesAfterHit(damageable);
 
         return true;
     }
 
-    private bool ApplyDamageToTargetRoot(Transform targetRoot)
+    private bool ApplyDamageToTargetRoot(Transform targetRoot, ShotFeedbackData shotData)
     {
         IDamageable damageable = ResolveDamageable(targetRoot);
 
         if (!CanDamageTarget(damageable))
             return false;
 
-        damageable.TakeDamage(damage);
+        ApplyDamage(damageable, shotData);
         AlertNearbyEnemiesAfterHit(damageable);
         return true;
+    }
+
+    private void ApplyDamage(IDamageable damageable, ShotFeedbackData shotData)
+    {
+        EnemyHealth enemyHealth = damageable as EnemyHealth;
+
+        if (enemyHealth == null)
+        {
+            damageable.TakeDamage(damage);
+            return;
+        }
+
+        Vector3 hitDirection = shotData.Direction.sqrMagnitude > 0.001f
+            ? shotData.Direction.normalized
+            : (shotData.EndPoint - shotData.Origin).normalized;
+
+        if (hitDirection.sqrMagnitude < 0.001f)
+        {
+            hitDirection = enemyHealth.transform.forward;
+        }
+
+        enemyHealth.TakeDamage(damage, shotData.ResolveImpactPoint(), hitDirection, shotData.Origin);
     }
 
     private void AlertNearbyEnemiesAfterHit(IDamageable damageable)

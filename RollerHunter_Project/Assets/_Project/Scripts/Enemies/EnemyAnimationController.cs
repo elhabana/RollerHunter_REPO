@@ -7,12 +7,14 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
     [SerializeField] private Animator animator;
     [SerializeField] private NavMeshAgent agent;
     [SerializeField] private EnemyHealth enemyHealth;
+    [SerializeField] private EnemyMeleeAttack meleeAttack;
 
     [Header("States")]
     [SerializeField] private string idleStateName = "idle";
     [SerializeField] private string walkStateName = "walk";
     [SerializeField] private string runStateName = "run";
     [SerializeField] private string attackStateName = "punch";
+    [SerializeField] private string hitStateName = "Hit";
     [SerializeField] private string deathStateName = "Dead";
     [SerializeField] private string flexStateName = "Flexing";
 
@@ -25,14 +27,18 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
     [Header("Transitions")]
     [SerializeField] private float movementCrossFadeDuration = 0.12f;
     [SerializeField] private float attackCrossFadeDuration = 0.04f;
+    [SerializeField] private float hitCrossFadeDuration = 0.04f;
     [SerializeField] private float deathCrossFadeDuration = 0.08f;
     [SerializeField] private float flexCrossFadeDuration = 0.12f;
 
     [Header("Locks")]
     [SerializeField] private float attackLockDuration = 2.7f;
+    [SerializeField] private float hitLockDuration = 0.55f;
 
     private float attackLockEndTime;
+    private float hitLockEndTime;
     private float resolvedAttackLockDuration;
+    private float resolvedHitLockDuration;
     private bool isMoving;
     private bool isRunning;
     private bool isDead;
@@ -57,9 +63,15 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
             enemyHealth = GetComponent<EnemyHealth>();
         }
 
+        if (meleeAttack == null)
+        {
+            meleeAttack = GetComponentInChildren<EnemyMeleeAttack>(true);
+        }
+
         lastPlanarPosition = FlattenPosition(transform.position);
         currentStateHash = Animator.StringToHash(idleStateName);
         resolvedAttackLockDuration = ResolveClipDuration(attackStateName, attackLockDuration);
+        resolvedHitLockDuration = ResolveClipDuration(hitStateName, hitLockDuration);
         CrossFadeTo(idleStateName, 0f, true);
     }
 
@@ -69,6 +81,7 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
             return;
 
         enemyHealth.OnEnemyDied += HandleEnemyDied;
+        enemyHealth.OnDamageFeedback += HandleEnemyDamaged;
     }
 
     private void OnDisable()
@@ -77,6 +90,7 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
             return;
 
         enemyHealth.OnEnemyDied -= HandleEnemyDied;
+        enemyHealth.OnDamageFeedback -= HandleEnemyDamaged;
     }
 
     public void OnSpawnedFromPool()
@@ -91,18 +105,20 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
 
     private void Update()
     {
-        if (animator == null || isDead || isFlexing || Time.time < attackLockEndTime)
+        if (animator == null || isDead || isFlexing || IsAttackLocked || IsHitLocked)
             return;
 
         UpdateMovementState();
     }
 
     public float AttackLockDuration => resolvedAttackLockDuration > 0f ? resolvedAttackLockDuration : attackLockDuration;
+    public float HitLockDuration => resolvedHitLockDuration > 0f ? resolvedHitLockDuration : hitLockDuration;
     public bool IsAttackLocked => Time.time < attackLockEndTime;
+    public bool IsHitLocked => Time.time < hitLockEndTime;
 
     public bool PlayAttack()
     {
-        if (animator == null || isDead || isFlexing)
+        if (animator == null || isDead || isFlexing || IsHitLocked)
             return false;
 
         if (IsAttackLocked)
@@ -111,6 +127,21 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
         attackLockEndTime = Time.time + AttackLockDuration;
         CrossFadeTo(attackStateName, attackCrossFadeDuration, true);
         return true;
+    }
+
+    public void PlayHit(bool interruptAttack)
+    {
+        if (animator == null || isDead || isFlexing)
+            return;
+
+        if (interruptAttack)
+        {
+            meleeAttack?.CancelPendingAttack();
+            attackLockEndTime = 0f;
+        }
+
+        hitLockEndTime = Time.time + HitLockDuration;
+        CrossFadeTo(hitStateName, hitCrossFadeDuration, true);
     }
 
     private float ResolveClipDuration(string clipName, float fallbackDuration)
@@ -154,6 +185,14 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
         isDead = true;
         isFlexing = false;
         CrossFadeTo(deathStateName, deathCrossFadeDuration, true);
+    }
+
+    private void HandleEnemyDamaged(EnemyHealth.DamageFeedbackData feedbackData)
+    {
+        if (feedbackData.WasFatal || isDead)
+            return;
+
+        PlayHit(true);
     }
 
     private void UpdateMovementState()
@@ -225,6 +264,7 @@ public class EnemyAnimationController : MonoBehaviour, IPooledObjectLifecycle
     private void ResetRuntimeState(bool resetAnimator)
     {
         attackLockEndTime = 0f;
+        hitLockEndTime = 0f;
         isMoving = false;
         isRunning = false;
         isDead = false;

@@ -7,6 +7,15 @@ public class EnemyHealth : MonoBehaviour, IDamageable, IPooledObjectLifecycle
 {
     private const float MaxRuntimeDeathReleaseDelay = 2f;
 
+    public struct DamageFeedbackData
+    {
+        public float Amount;
+        public Vector3 HitPoint;
+        public Vector3 HitDirection;
+        public Vector3 SourcePosition;
+        public bool WasFatal;
+    }
+
     [Header("Health")]
     [SerializeField] private float maxHealth = 30f;
     [SerializeField] private float deathDestroyDelay = 2f;
@@ -22,6 +31,7 @@ public class EnemyHealth : MonoBehaviour, IDamageable, IPooledObjectLifecycle
 
     public event Action<float, float> OnHealthChanged;
     public event Action OnDamaged;
+    public event Action<DamageFeedbackData> OnDamageFeedback;
     public event Action<EnemyHealth> OnEnemyDied;
 
     private float baseMaxHealth;
@@ -64,12 +74,22 @@ public class EnemyHealth : MonoBehaviour, IDamageable, IPooledObjectLifecycle
 
     public void TakeDamage(float amount)
     {
+        Vector3 fallbackDirection = transform.forward;
+        Vector3 fallbackPoint = transform.position + (Vector3.up * 1f);
+        TakeDamage(amount, fallbackPoint, fallbackDirection, fallbackPoint - fallbackDirection);
+    }
+
+    public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitDirection, Vector3 sourcePosition)
+    {
         if (IsDead || amount <= 0f)
             return;
 
         CurrentHealth = Mathf.Max(CurrentHealth - amount, 0f);
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
         OnDamaged?.Invoke();
+
+        DamageFeedbackData feedbackData = BuildDamageFeedbackData(amount, hitPoint, hitDirection, sourcePosition);
+        OnDamageFeedback?.Invoke(feedbackData);
 
         if (CurrentHealth <= 0f)
         {
@@ -140,6 +160,27 @@ public class EnemyHealth : MonoBehaviour, IDamageable, IPooledObjectLifecycle
     {
         maxHealth = Mathf.Max(1f, maxHealth);
         deathDestroyDelay = Mathf.Clamp(deathDestroyDelay, 0f, MaxRuntimeDeathReleaseDelay);
+    }
+
+    private DamageFeedbackData BuildDamageFeedbackData(float amount, Vector3 hitPoint, Vector3 hitDirection, Vector3 sourcePosition)
+    {
+        Vector3 normalizedDirection = hitDirection.sqrMagnitude > 0.001f
+            ? hitDirection.normalized
+            : transform.forward;
+
+        if (normalizedDirection.sqrMagnitude < 0.001f)
+        {
+            normalizedDirection = Vector3.forward;
+        }
+
+        return new DamageFeedbackData
+        {
+            Amount = amount,
+            HitPoint = hitPoint,
+            HitDirection = normalizedDirection,
+            SourcePosition = sourcePosition,
+            WasFatal = CurrentHealth <= 0f
+        };
     }
 
     private void ResetRuntimeHealth()

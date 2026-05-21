@@ -100,6 +100,17 @@ public class EnemyMeleeAttack : MonoBehaviour, IPooledObjectLifecycle
         }
     }
 
+    public void CancelPendingAttack()
+    {
+        if (pendingAttack != null)
+        {
+            StopCoroutine(pendingAttack);
+            pendingAttack = null;
+        }
+
+        nextAttackTime = 0f;
+    }
+
     private void OnTriggerEnter(Collider other)
     {
         TrySetTriggerTarget(other);

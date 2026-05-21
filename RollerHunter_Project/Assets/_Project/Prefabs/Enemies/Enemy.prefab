@@ -270,7 +270,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 44bfb68f051b82a4f816449a47d28de6, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::EnemyDetection
 --- !u!1 &3862832862949751443
 GameObject:
@@ -362,6 +362,7 @@ GameObject:
   - component: {fileID: 878593329327763487}
   - component: {fileID: 1923784835447293762}
   - component: {fileID: 6280147602159415302}
+  - component: {fileID: 6200147602159415403}
   m_Layer: 8
   m_Name: Enemy
   m_TagString: Untagged
@@ -610,10 +611,12 @@ MonoBehaviour:
   animator: {fileID: 316219170875610531}
   agent: {fileID: 878593329327763487}
   enemyHealth: {fileID: 4235015921809850365}
+  meleeAttack: {fileID: 4502607899467843353}
   idleStateName: idle
   walkStateName: walk
   runStateName: run
   attackStateName: punch
+  hitStateName: Hit
   deathStateName: Dead
   flexStateName: Flexing
   walkStartSpeedThreshold: 0.25
@@ -622,9 +625,28 @@ MonoBehaviour:
   runStopSpeedThreshold: 3.5
   movementCrossFadeDuration: 0.12
   attackCrossFadeDuration: 0.04
+  hitCrossFadeDuration: 0.04
   deathCrossFadeDuration: 0.08
   flexCrossFadeDuration: 0.12
   attackLockDuration: 2.7
+  hitLockDuration: 0.55
+--- !u!114 &6200147602159415403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4184257720782084133}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50ad4c80652b48cea44a1804e8a4cf44, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyDamageVFXFeedback
+  enemyHealth: {fileID: 4235015921809850365}
+  vfxAnchor: {fileID: 9123583705585076359}
+  damageVfxPrefab: {fileID: 8782009059513614302, guid: 171dda363e9efd94ca9bc63e38ca9658, type: 3}
+  damageVfxLifetime: 2
+  fallbackLocalOffset: {x: 0, y: 1, z: 0}
 --- !u!1 &5000722190244366553
 GameObject:
   m_ObjectHideFlags: 0
