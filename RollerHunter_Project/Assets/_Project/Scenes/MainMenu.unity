@@ -1539,7 +1539,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Cargando...
+  m_text: Loading
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -2992,7 +2992,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
   gameplaySceneName: Gameplay
   loadingPanel: {fileID: 927413662}
-  loadingMessage: Cargando...
+  loadingMessage: Loading
   sceneLoadProgressShare: 0.65
   playerNameInput: {fileID: 1035657479}
   playerNameInputController: {fileID: 1035657482}
@@ -3129,10 +3129,11 @@ MonoBehaviour:
   loadingText: {fileID: 484479934}
   progressSlider: {fileID: 1231044651}
   raycastBlocker: {fileID: 0}
-  message: Cargando...
+  message: Loading
   showOnAwake: 0
   minimumVisibleDuration: 1
   hideSiblingUiDuringLoading: 0
+  comicClip: {fileID: 0}
 --- !u!114 &927413663
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -67,6 +67,8 @@ public partial class WaveSpawner
             upgradeManager = gameObject.AddComponent<UpgradeManager>();
         }
 
+        EnsureGameplayHudVisibility();
+
         if (playerShootFeedbacks == null || playerShootFeedbacks.Length == 0)
         {
             playerShootFeedbacks = FindObjectsByType<PlayerShootFeedback>(FindObjectsInactive.Include, FindObjectsSortMode.None);
@@ -77,14 +79,62 @@ public partial class WaveSpawner
             playerDamageFeedbacks = FindObjectsByType<PlayerDamageVFXFeedback>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         }
 
-        loadingPanel = GameplayReferenceCache.GetLoadingPanel() ?? loadingPanel;
+        UILoading activeLoadingPanel = GameplayReferenceCache.GetLoadingPanel();
 
-        if (loadingPanel == null)
+        if (loadingPanel == null || loadingPanel.IsPersistentTransitionInstance)
         {
-            loadingPanel = GetComponentInChildren<UILoading>(true) ??
-                GetComponentInParent<UILoading>() ??
-                GameplayReferenceCache.FindFirst<UILoading>();
+            loadingPanel = ResolveSceneLoadingPanel() ?? activeLoadingPanel ?? loadingPanel;
         }
+    }
+
+    private void EnsureGameplayHudVisibility()
+    {
+        if (gameplayHudVisibility == null)
+        {
+            gameplayHudVisibility = GetComponent<GameplayHudVisibility>();
+        }
+
+        if (gameplayHudVisibility == null)
+        {
+            gameplayHudVisibility = gameObject.AddComponent<GameplayHudVisibility>();
+        }
+
+        gameplayHudVisibility.RefreshTargets();
+    }
+
+    private UILoading ResolveSceneLoadingPanel()
+    {
+        UILoading localLoadingPanel = GetComponentInChildren<UILoading>(true) ??
+            GetComponentInParent<UILoading>();
+
+        if (localLoadingPanel != null && !localLoadingPanel.IsPersistentTransitionInstance)
+        {
+            return localLoadingPanel;
+        }
+
+        UILoading[] loadingPanels = FindObjectsByType<UILoading>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None
+        );
+
+        UILoading fallback = null;
+
+        for (int i = 0; i < loadingPanels.Length; i++)
+        {
+            UILoading candidate = loadingPanels[i];
+
+            if (candidate == null || candidate.IsPersistentTransitionInstance)
+                continue;
+
+            if (candidate.HasComicClip)
+            {
+                return candidate;
+            }
+
+            fallback ??= candidate;
+        }
+
+        return fallback;
     }
 
     private void EnsureDefendableBuildingsFromConfig()

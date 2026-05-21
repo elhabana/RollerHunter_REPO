@@ -53,16 +53,55 @@ public partial class UILoading
 
         ownerCanvas.overrideSorting = true;
         ownerCanvas.sortingOrder = LoadingCanvasSortingOrder;
+        PromoteLoadingPanelCanvas();
     }
 
     private void RestoreCanvasSorting()
     {
+        RestoreLoadingPanelCanvas();
+
         if (ownerCanvas == null || !hasStoredCanvasSortingState)
             return;
 
         ownerCanvas.overrideSorting = previousOverrideSorting;
         ownerCanvas.sortingOrder = previousSortingOrder;
         hasStoredCanvasSortingState = false;
+    }
+
+    private void PromoteLoadingPanelCanvas()
+    {
+        if (panelRoot == null)
+            return;
+
+        if (loadingPanelCanvas == null)
+        {
+            loadingPanelCanvas = panelRoot.GetComponent<Canvas>();
+
+            if (loadingPanelCanvas == null)
+            {
+                loadingPanelCanvas = panelRoot.AddComponent<Canvas>();
+            }
+        }
+
+        if (!hasStoredPanelCanvasSortingState)
+        {
+            previousPanelOverrideSorting = loadingPanelCanvas.overrideSorting;
+            previousPanelSortingOrder = loadingPanelCanvas.sortingOrder;
+            hasStoredPanelCanvasSortingState = true;
+        }
+
+        loadingPanelCanvas.overrideSorting = true;
+        loadingPanelCanvas.sortingOrder = LoadingCanvasSortingOrder;
+    }
+
+    private void RestoreLoadingPanelCanvas()
+    {
+        if (loadingPanelCanvas == null || !hasStoredPanelCanvasSortingState)
+            return;
+
+        loadingPanelCanvas.overrideSorting = previousPanelOverrideSorting;
+        loadingPanelCanvas.sortingOrder = previousPanelSortingOrder;
+        hasStoredPanelCanvasSortingState = false;
     }
 
     private void ApplySiblingUiVisibilityForShow()

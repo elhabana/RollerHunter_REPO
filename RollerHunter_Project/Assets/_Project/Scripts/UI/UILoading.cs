@@ -1,12 +1,16 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Video;
 using UnityEngine.UI;
 
 public partial class UILoading : MonoBehaviour
 {
     private static UILoading persistentTransitionInstance;
-    private const int LoadingCanvasSortingOrder = 20000;
+    private static UILoading sceneInstance;
+    private const int LoadingCanvasSortingOrder = 32760;
+    private const int ComicCanvasSortingOrder = 32767;
+    private const string LoadingMessageText = "Loading";
 
     [Header("References")]
     [SerializeField] private GameObject panelRoot;
@@ -15,14 +19,20 @@ public partial class UILoading : MonoBehaviour
     [SerializeField] private CanvasGroup raycastBlocker;
 
     [Header("Content")]
-    [SerializeField] private string message = "Loading...";
+    [SerializeField] private string message = LoadingMessageText;
     [SerializeField] private bool showOnAwake = true;
     [SerializeField] private float minimumVisibleDuration = 1f;
     [SerializeField] private bool hideSiblingUiDuringLoading = false;
 
-    public bool IsVisible => panelRoot != null && panelRoot.activeSelf;
+    [Header("Comic")]
+    [SerializeField] private VideoClip comicClip;
+
+    public bool IsVisible => panelRoot != null && panelRoot.activeInHierarchy;
+    public static bool IsAnyVisible => IsLoadingVisible(persistentTransitionInstance) || IsLoadingVisible(sceneInstance);
+    public static UILoading PersistentTransitionInstance => persistentTransitionInstance;
     public float MinimumVisibleDuration => Mathf.Max(0f, minimumVisibleDuration);
     public float CurrentProgress => progressSlider != null ? progressSlider.value : 0f;
+    public bool HasComicClip => comicClip != null;
     public bool IsPersistentTransitionInstance => persistentTransitionInstance == this && isPersistentAcrossScenes;
 
     private float shownAtTime;
@@ -31,9 +41,13 @@ public partial class UILoading : MonoBehaviour
     private bool hasBeenShown;
     private GameObject persistenceRoot;
     private Canvas ownerCanvas;
+    private Canvas loadingPanelCanvas;
     private bool previousOverrideSorting;
     private int previousSortingOrder;
     private bool hasStoredCanvasSortingState;
+    private bool previousPanelOverrideSorting;
+    private int previousPanelSortingOrder;
+    private bool hasStoredPanelCanvasSortingState;
     private bool hasStoredCursorState;
     private bool previousCursorVisible;
     private CursorLockMode previousCursorLockMode;
@@ -48,7 +62,9 @@ public partial class UILoading : MonoBehaviour
     private void Awake()
     {
         TryAutoBind();
+        InitializeComicForLoading();
         ownerCanvas = GetComponent<Canvas>();
+        sceneInstance = this;
 
         if (persistentTransitionInstance != null && persistentTransitionInstance != this)
         {
@@ -73,6 +89,7 @@ public partial class UILoading : MonoBehaviour
 
     public void Show(string customMessage)
     {
+        EnsureLoadingHierarchyIsActive();
         TryAutoBind();
         MarkShownTimeIfNeeded();
         ApplyLoadingMessage(customMessage);
@@ -169,10 +186,25 @@ public partial class UILoading : MonoBehaviour
 
     public static UILoading ResolveActiveInstance()
     {
+        if (IsLoadingVisible(persistentTransitionInstance))
+            return persistentTransitionInstance;
+
+        if (IsLoadingVisible(sceneInstance))
+            return sceneInstance;
+
         if (persistentTransitionInstance != null)
             return persistentTransitionInstance;
 
-        return FindFirstObjectByType<UILoading>(FindObjectsInactive.Include);
+        if (sceneInstance != null)
+            return sceneInstance;
+
+        sceneInstance = FindFirstObjectByType<UILoading>(FindObjectsInactive.Include);
+        return sceneInstance;
+    }
+
+    private static bool IsLoadingVisible(UILoading loading)
+    {
+        return loading != null && loading.IsVisible;
     }
 
     private void MarkShownTimeIfNeeded()
@@ -188,7 +220,22 @@ public partial class UILoading : MonoBehaviour
     {
         if (loadingText != null)
         {
-            loadingText.text = string.IsNullOrWhiteSpace(customMessage) ? message : customMessage;
+            loadingText.text = LoadingMessageText;
+        }
+    }
+
+    private void EnsureLoadingHierarchyIsActive()
+    {
+        Transform current = transform;
+
+        while (current != null)
+        {
+            if (!current.gameObject.activeSelf)
+            {
+                current.gameObject.SetActive(true);
+            }
+
+            current = current.parent;
         }
     }
 }

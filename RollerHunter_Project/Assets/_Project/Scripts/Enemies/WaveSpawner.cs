@@ -138,6 +138,7 @@ public partial class WaveSpawner : MonoBehaviour
     [Header("UI")]
     [SerializeField] private UIWave uiWave;
     [SerializeField] private UILoading loadingPanel;
+    [SerializeField] private GameplayHudVisibility gameplayHudVisibility;
     [SerializeField] private UIBuildingObjective buildingObjectiveUI;
     [SerializeField] private GameOverMenuController gameOverMenuController;
 
@@ -199,22 +200,34 @@ public partial class WaveSpawner : MonoBehaviour
     {
         ResolveRuntimeReferences();
         RebuildRuntimeCoordinators();
+        EnsureGameplayHudVisibility();
+        gameplayHudVisibility?.SetGameplayHudVisible(false);
 
         if (loadingPanel != null)
         {
             bool continuingSceneTransition = loadingPanel.IsPersistentTransitionInstance;
+            UILoading persistentTransitionPanel = UILoading.PersistentTransitionInstance;
 
             if (continuingSceneTransition)
             {
-                loadingPanel.UpdateMessage("Loading...");
+                loadingPanel.UpdateMessage("Loading");
             }
             else
             {
                 loadingPanel.Show();
+
+                if (persistentTransitionPanel != null && persistentTransitionPanel != loadingPanel)
+                {
+                    persistentTransitionPanel.HideAndReleasePersistentTransition();
+                }
             }
 
+            loadingPanel.PreloadComicIfConfigured();
             yield return StartupWarmupCoroutine();
+            yield return loadingPanel.PrimeComicFirstFrameIfConfigured();
             yield return FinishLoadingPanelCoroutine();
+            yield return loadingPanel.PlayComicIfConfigured();
+
             if (continuingSceneTransition)
             {
                 loadingPanel.HideAndReleasePersistentTransition();
@@ -224,6 +237,8 @@ public partial class WaveSpawner : MonoBehaviour
                 loadingPanel.Hide();
             }
         }
+
+        gameplayHudVisibility?.SetGameplayHudVisible(true);
 
         if (startFirstWaveOnStart)
         {

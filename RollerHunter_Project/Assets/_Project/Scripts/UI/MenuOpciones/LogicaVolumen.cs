@@ -3,8 +3,8 @@ using UnityEngine.UI;
 
 public class LogicaVolumen : MonoBehaviour
 {
-    private const string VolumePrefsKey = "volumenAudio";
-    private const float DefaultVolume = 0.5f;
+    public const string VolumePrefsKey = "volumenAudio";
+    public const float DefaultVolume = 0.5f;
 
     public Slider slider;
     public float sliderValue;
@@ -18,12 +18,12 @@ public class LogicaVolumen : MonoBehaviour
     private void OnEnable()
     {
         ResolveReferences();
+        sliderValue = GetSavedVolume();
 
         if (slider != null)
         {
             slider.onValueChanged.RemoveListener(ChangeSlider);
             slider.onValueChanged.AddListener(ChangeSlider);
-            sliderValue = PlayerPrefs.GetFloat(VolumePrefsKey, DefaultVolume);
             slider.SetValueWithoutNotify(Mathf.Clamp01(sliderValue));
         }
 
@@ -41,9 +41,14 @@ public class LogicaVolumen : MonoBehaviour
 
     private void Start()
     {
-        sliderValue = PlayerPrefs.GetFloat(VolumePrefsKey, DefaultVolume);
+        sliderValue = GetSavedVolume();
         AudioListener.volume = sliderValue;
         RevisarSiEstoyMute();
+    }
+
+    public static float GetSavedVolume()
+    {
+        return Mathf.Clamp01(PlayerPrefs.GetFloat(VolumePrefsKey, DefaultVolume));
     }
 
     public void ChangeSlider(float valor)

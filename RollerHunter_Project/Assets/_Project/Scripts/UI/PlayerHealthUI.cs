@@ -8,6 +8,7 @@ public class PlayerHealthUI : MonoBehaviour
     [SerializeField] private Slider healthSlider;
     [SerializeField] private GameObject fillObject;
     [SerializeField] private Image damageFeedbackImage;
+    [SerializeField] private GameObject healthVisibilityRoot;
     [SerializeField] private bool hideWhileLoading = true;
 
     [Header("Colors")]
@@ -22,6 +23,7 @@ public class PlayerHealthUI : MonoBehaviour
 
     private Image fillImage;
     private CanvasGroup healthCanvasGroup;
+    private GameObject healthCanvasGroupTarget;
     private UILoading currentLoadingPanel;
     private float currentDamageAlpha;
     private float targetDamageAlpha;
@@ -178,16 +180,52 @@ public class PlayerHealthUI : MonoBehaviour
 
     private void EnsureHealthCanvasGroup()
     {
-        if (healthCanvasGroup != null)
+        GameObject targetObject = GetVisibilityRoot();
+
+        if (targetObject == null)
             return;
 
-        GameObject targetObject = healthSlider != null ? healthSlider.gameObject : gameObject;
+        if (healthCanvasGroup != null && healthCanvasGroupTarget == targetObject)
+            return;
+
         healthCanvasGroup = targetObject.GetComponent<CanvasGroup>();
 
         if (healthCanvasGroup == null)
         {
             healthCanvasGroup = targetObject.AddComponent<CanvasGroup>();
         }
+
+        healthCanvasGroupTarget = targetObject;
+    }
+
+    public GameObject GetVisibilityRoot()
+    {
+        if (healthVisibilityRoot != null)
+            return healthVisibilityRoot;
+
+        if (healthSlider != null)
+        {
+            Canvas canvas = healthSlider.GetComponentInParent<Canvas>(true);
+
+            if (canvas != null)
+            {
+                Transform current = healthSlider.transform;
+                Transform topLevelUiRoot = current;
+
+                while (current.parent != null && current.parent != canvas.transform)
+                {
+                    current = current.parent;
+                    topLevelUiRoot = current;
+                }
+
+                if (topLevelUiRoot != null)
+                    return topLevelUiRoot.gameObject;
+            }
+
+            return healthSlider.gameObject;
+        }
+
+        return transform is RectTransform ? gameObject : null;
     }
 
     private void UpdateLoadingVisibility()
@@ -213,11 +251,6 @@ public class PlayerHealthUI : MonoBehaviour
 
     private bool IsLoadingScreenVisible()
     {
-        if (currentLoadingPanel == null)
-        {
-            currentLoadingPanel = UILoading.ResolveActiveInstance();
-        }
-
-        return currentLoadingPanel != null && currentLoadingPanel.IsVisible;
+        return UILoading.IsAnyVisible;
     }
 }

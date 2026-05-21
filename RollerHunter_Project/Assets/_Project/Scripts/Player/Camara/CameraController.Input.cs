@@ -39,11 +39,6 @@ public partial class CameraController
 
     private bool IsLoadingScreenVisible()
     {
-        if (currentLoadingPanel == null)
-        {
-            currentLoadingPanel = UILoading.ResolveActiveInstance();
-        }
-
-        return currentLoadingPanel != null && currentLoadingPanel.IsVisible;
+        return UILoading.IsAnyVisible;
     }
 }

@@ -17,7 +17,7 @@ public partial class UILoading
         loading.loadingText = text;
         loading.progressSlider = slider;
         loading.raycastBlocker = canvasGroup;
-        loading.message = string.IsNullOrWhiteSpace(customMessage) ? "Loading..." : customMessage;
+        loading.message = LoadingMessageText;
         return loading;
     }
 
@@ -75,7 +75,7 @@ public partial class UILoading
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;
         text.fontSize = 42f;
-        text.text = string.IsNullOrWhiteSpace(customMessage) ? "Loading..." : customMessage;
+        text.text = LoadingMessageText;
         return text;
     }
 

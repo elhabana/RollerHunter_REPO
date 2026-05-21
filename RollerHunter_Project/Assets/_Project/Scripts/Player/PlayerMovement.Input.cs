@@ -4,6 +4,12 @@ public partial class PlayerMovement
 {
     private void ReadInput()
     {
+        if (UILoading.IsAnyVisible)
+        {
+            moveInput = Vector2.zero;
+            return;
+        }
+
         float horizontal = Input.GetAxisRaw("Horizontal");
         float vertical = Input.GetAxisRaw("Vertical");
 

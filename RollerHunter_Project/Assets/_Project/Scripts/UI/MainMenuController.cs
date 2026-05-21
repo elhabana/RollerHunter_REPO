@@ -9,7 +9,7 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private UILoading loadingPanel;
 
     [Header("Loading")]
-    [SerializeField] private string loadingMessage = "Loading...";
+    [SerializeField] private string loadingMessage = "Loading";
     [SerializeField] [Range(0.1f, 0.9f)] private float sceneLoadProgressShare = 0.65f;
 
     [Header("Player")]
