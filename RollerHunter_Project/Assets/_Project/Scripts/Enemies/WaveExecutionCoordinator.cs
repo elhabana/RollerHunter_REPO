@@ -81,9 +81,9 @@ public sealed class WaveExecutionCoordinator
             yield break;
         }
 
-        if (wave.enemyPrefab == null)
+        if (wave.enemyPrefab == null && (wave.enemyVariants == null || wave.enemyVariants.Length == 0))
         {
-            Debug.LogWarning("Wave '" + wave.waveName + "' has no enemyPrefab.");
+            Debug.LogWarning("Wave '" + wave.waveName + "' has no enemy prefab or variants.");
             CancelActiveWaveState();
             yield break;
         }
@@ -183,8 +183,9 @@ public sealed class WaveExecutionCoordinator
                 }
             }
 
+            GameObject enemyPrefab = wave.SelectEnemyPrefabForSpawn();
             GameObject enemyObject = RuntimePrefabPool.Spawn(
-                wave.enemyPrefab,
+                enemyPrefab,
                 spawnPosition,
                 spawnRotation
             );

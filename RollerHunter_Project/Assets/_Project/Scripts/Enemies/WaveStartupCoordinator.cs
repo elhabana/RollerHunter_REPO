@@ -21,6 +21,7 @@ public sealed class WaveStartupCoordinator
     }
 
     private readonly GameObject enemyPrefab;
+    private readonly EnemyVariantSpawnConfig[] enemyVariants;
     private readonly AudioClip[] waveMusicClips;
     private readonly EnemySpawnFeedback spawnFeedback;
     private readonly UILoading loadingPanel;
@@ -38,6 +39,7 @@ public sealed class WaveStartupCoordinator
 
     public WaveStartupCoordinator(
         GameObject enemyPrefab,
+        EnemyVariantSpawnConfig[] enemyVariants,
         AudioClip[] waveMusicClips,
         EnemySpawnFeedback spawnFeedback,
         UILoading loadingPanel,
@@ -53,6 +55,7 @@ public sealed class WaveStartupCoordinator
         float warmupCompletionTarget)
     {
         this.enemyPrefab = enemyPrefab;
+        this.enemyVariants = enemyVariants;
         this.waveMusicClips = waveMusicClips;
         this.spawnFeedback = spawnFeedback;
         this.loadingPanel = loadingPanel;
@@ -248,7 +251,17 @@ public sealed class WaveStartupCoordinator
             }
         }
 
-        if (enemyPrefab != null && enemyPoolWarmupCount > 0)
+        if (enemyVariants != null && enemyVariants.Length > 0 && enemyPoolWarmupCount > 0)
+        {
+            int variantWarmupCount = Mathf.Max(1, Mathf.CeilToInt((float)enemyPoolWarmupCount / enemyVariants.Length));
+
+            for (int i = 0; i < enemyVariants.Length; i++)
+            {
+                GameObject variantPrefab = enemyVariants[i] != null ? enemyVariants[i].prefab : null;
+                totalWeight += AddWarmupTask(WarmupTaskKind.EnemyPool, variantPrefab, variantWarmupCount);
+            }
+        }
+        else if (enemyPrefab != null && enemyPoolWarmupCount > 0)
         {
             totalWeight += AddWarmupTask(WarmupTaskKind.EnemyPool, enemyPrefab, enemyPoolWarmupCount);
         }

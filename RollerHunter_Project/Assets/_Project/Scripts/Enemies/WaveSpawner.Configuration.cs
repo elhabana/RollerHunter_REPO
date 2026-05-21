@@ -31,6 +31,8 @@ public partial class WaveSpawner
     private void NormalizeDefenseObjectiveSettings()
     {
         firstRoundEnemyCount = Mathf.Max(1, firstRoundEnemyCount);
+        commonVariantMinimumShare = Mathf.Clamp01(commonVariantMinimumShare);
+        NormalizeEnemyVariants(enemyVariants);
         activeTargetsPerWave = activeTargetsPerWave <= 0 ? 2 : activeTargetsPerWave;
 
         if (activeTargetsPerWave > 1)
@@ -58,10 +60,13 @@ public partial class WaveSpawner
         if (waveSetConfig == null)
         {
             ApplyLegacyWaveFallbacks();
+            ApplyDefaultEnemyVariantFallbacks();
             return;
         }
 
         enemyPrefab = waveSetConfig.enemyPrefab;
+        enemyVariants = waveSetConfig.enemyVariants;
+        commonVariantMinimumShare = waveSetConfig.commonVariantMinimumShare;
         firstRoundEnemyCount = waveSetConfig.firstRoundEnemyCount;
         waveMusicClips = waveSetConfig.waveMusicClips;
         timeBetweenWaves = waveSetConfig.timeBetweenWaves;
@@ -78,6 +83,7 @@ public partial class WaveSpawner
         preloadWaveMusicOnStart = waveSetConfig.preloadWaveMusicOnStart;
         warmupWaveAssetsInBackground = waveSetConfig.warmupWaveAssetsInBackground;
         defendableBuildings = WaveConfigMapper.BuildUniqueBuildingsFromConfig(waveSetConfig);
+        ApplyDefaultEnemyVariantFallbacks();
     }
 
     private void ApplyLegacyWaveFallbacks()
@@ -107,5 +113,33 @@ public partial class WaveSpawner
         }
 
         return null;
+    }
+
+    private void ApplyDefaultEnemyVariantFallbacks()
+    {
+        if (enemyVariants != null && enemyVariants.Length > 0)
+            return;
+
+        if (enemyVariantSet == null)
+        {
+            enemyVariantSet = Resources.Load<EnemyVariantSetConfig>("EnemyVariantSetConfig");
+        }
+
+        if (enemyVariantSet == null || enemyVariantSet.enemyVariants == null || enemyVariantSet.enemyVariants.Length == 0)
+            return;
+
+        enemyVariants = enemyVariantSet.enemyVariants;
+        commonVariantMinimumShare = enemyVariantSet.commonVariantMinimumShare;
+    }
+
+    private static void NormalizeEnemyVariants(EnemyVariantSpawnConfig[] variants)
+    {
+        if (variants == null)
+            return;
+
+        for (int i = 0; i < variants.Length; i++)
+        {
+            variants[i]?.Normalize();
+        }
     }
 }

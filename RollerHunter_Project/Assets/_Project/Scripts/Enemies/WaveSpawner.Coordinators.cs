@@ -62,6 +62,8 @@ public partial class WaveSpawner
         {
             progressionCoordinator = new WaveProgressionCoordinator(
                 enemyPrefab,
+                enemyVariants,
+                commonVariantMinimumShare,
                 firstRoundEnemyCount,
                 waveMusicClips,
                 maxEnemiesPerWave,
@@ -71,6 +73,8 @@ public partial class WaveSpawner
 
         progressionCoordinator.SetConfig(
             enemyPrefab,
+            enemyVariants,
+            commonVariantMinimumShare,
             firstRoundEnemyCount,
             waveMusicClips,
             maxEnemiesPerWave,
@@ -81,6 +85,7 @@ public partial class WaveSpawner
     {
         startupCoordinator = new WaveStartupCoordinator(
             enemyPrefab,
+            enemyVariants,
             waveMusicClips,
             spawnFeedback,
             loadingPanel,

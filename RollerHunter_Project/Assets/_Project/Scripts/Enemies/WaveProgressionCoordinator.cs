@@ -10,6 +10,8 @@ public sealed class WaveProgressionCoordinator
     private const int DefaultMaxEnemiesPerWave = 45;
 
     private GameObject enemyPrefab;
+    private EnemyVariantSpawnConfig[] enemyVariants;
+    private float commonVariantMinimumShare = 0.45f;
     private int firstRoundEnemyCount;
     private int maxEnemiesPerWave = DefaultMaxEnemiesPerWave;
     private float minSpawnInterval = DefaultMinSpawnInterval;
@@ -18,22 +20,28 @@ public sealed class WaveProgressionCoordinator
 
     public WaveProgressionCoordinator(
         GameObject enemyPrefab,
+        EnemyVariantSpawnConfig[] enemyVariants,
+        float commonVariantMinimumShare,
         int firstRoundEnemyCount,
         AudioClip[] waveMusicClips,
         int maxEnemiesPerWave = DefaultMaxEnemiesPerWave,
         float minSpawnInterval = DefaultMinSpawnInterval)
     {
-        SetConfig(enemyPrefab, firstRoundEnemyCount, waveMusicClips, maxEnemiesPerWave, minSpawnInterval);
+        SetConfig(enemyPrefab, enemyVariants, commonVariantMinimumShare, firstRoundEnemyCount, waveMusicClips, maxEnemiesPerWave, minSpawnInterval);
     }
 
     public void SetConfig(
         GameObject enemyPrefab,
+        EnemyVariantSpawnConfig[] enemyVariants,
+        float commonVariantMinimumShare,
         int firstRoundEnemyCount,
         AudioClip[] waveMusicClips,
         int maxEnemiesPerWave = DefaultMaxEnemiesPerWave,
         float minSpawnInterval = DefaultMinSpawnInterval)
     {
         this.enemyPrefab = enemyPrefab;
+        this.enemyVariants = enemyVariants;
+        this.commonVariantMinimumShare = Mathf.Clamp01(commonVariantMinimumShare);
         this.firstRoundEnemyCount = Mathf.Max(1, firstRoundEnemyCount);
         this.waveMusicClips = waveMusicClips;
         this.maxEnemiesPerWave = Mathf.Max(this.firstRoundEnemyCount, maxEnemiesPerWave);
@@ -46,7 +54,7 @@ public sealed class WaveProgressionCoordinator
         waveIndex = -1;
         waveNumber = -1;
 
-        if (enemyPrefab == null)
+        if (enemyPrefab == null && !HasAnyVariantPrefab())
             return false;
 
         waveNumber = Mathf.Max(1, nextWaveNumber);
@@ -59,7 +67,10 @@ public sealed class WaveProgressionCoordinator
         wave = new WaveSpawner.Wave
         {
             waveName = "Wave " + waveNumber,
+            waveNumber = waveNumber,
             enemyPrefab = enemyPrefab,
+            enemyVariants = enemyVariants,
+            commonVariantMinimumShare = commonVariantMinimumShare,
             enemyCount = enemyCount,
             timeBetweenSpawns = Mathf.Max(minSpawnInterval, FirstRoundSpawnInterval - (completedRounds * SpawnIntervalDecreasePerRound)),
             musicClip = ResolveMusicClip(enemyCount)
@@ -77,5 +88,19 @@ public sealed class WaveProgressionCoordinator
         int intensityIndex = Mathf.Max(0, (enemyCount / EnemiesPerMusicIntensityStep));
         int clipIndex = Mathf.Clamp(intensityIndex, 0, waveMusicClips.Length - 1);
         return waveMusicClips[clipIndex];
+    }
+
+    private bool HasAnyVariantPrefab()
+    {
+        if (enemyVariants == null)
+            return false;
+
+        for (int i = 0; i < enemyVariants.Length; i++)
+        {
+            if (enemyVariants[i] != null && enemyVariants[i].prefab != null)
+                return true;
+        }
+
+        return false;
     }
 }
