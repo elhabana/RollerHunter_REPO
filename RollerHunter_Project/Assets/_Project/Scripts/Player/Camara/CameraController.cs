@@ -51,6 +51,12 @@ public partial class CameraController : MonoBehaviour
     [SerializeField] private float speedFovBonus = 8f;
     [SerializeField] private float speedFovSmoothSpeed = 6f;
 
+    [Header("Dash FOV")]
+    [SerializeField] private float dashFovBonus = 10f;
+    [SerializeField] private float dashFovHoldDuration = 0.18f;
+    [SerializeField] private float dashFovInSpeed = 35f;
+    [SerializeField] private float dashFovOutSpeed = 12f;
+
     private float yaw;
     private float pitch;
     private float currentDistance;
@@ -63,6 +69,8 @@ public partial class CameraController : MonoBehaviour
     private bool isCameraOverlappingGeometry;
     private bool captureMouseWhenLoadingFinishes;
     private UILoading currentLoadingPanel;
+    private float dashFovAmount;
+    private float dashFovEndTime;
 
     public float CurrentMouseSensitivity => mouseSensitivity;
 
@@ -118,6 +126,10 @@ public partial class CameraController : MonoBehaviour
     {
         ApplyConfigIfAssigned();
         mouseSensitivity = Mathf.Clamp(mouseSensitivity, MinMouseSensitivity, MaxMouseSensitivity);
+        dashFovBonus = Mathf.Max(0f, dashFovBonus);
+        dashFovHoldDuration = Mathf.Max(0f, dashFovHoldDuration);
+        dashFovInSpeed = Mathf.Max(0.01f, dashFovInSpeed);
+        dashFovOutSpeed = Mathf.Max(0.01f, dashFovOutSpeed);
     }
 
     private void LateUpdate()

@@ -39,8 +39,18 @@ public class CameraConfig : ScriptableObject
     public float speedFovBonus = 8f;
     public float speedFovSmoothSpeed = 6f;
 
+    [Header("Dash FOV")]
+    public float dashFovBonus = 10f;
+    public float dashFovHoldDuration = 0.18f;
+    public float dashFovInSpeed = 35f;
+    public float dashFovOutSpeed = 12f;
+
     private void OnValidate()
     {
         mouseSensitivity = Mathf.Clamp(mouseSensitivity, MinMouseSensitivity, MaxMouseSensitivity);
+        dashFovBonus = Mathf.Max(0f, dashFovBonus);
+        dashFovHoldDuration = Mathf.Max(0f, dashFovHoldDuration);
+        dashFovInSpeed = Mathf.Max(0.01f, dashFovInSpeed);
+        dashFovOutSpeed = Mathf.Max(0.01f, dashFovOutSpeed);
     }
 }

@@ -452,6 +452,12 @@ public partial class UILoading
     private void HandleComicFrameReady(VideoPlayer source, long frameIndex)
     {
         comicFirstFrameReady = true;
+
+        if (comicVideoPlayer == null)
+            return;
+
+        comicVideoPlayer.frameReady -= HandleComicFrameReady;
+        comicVideoPlayer.sendFrameReadyEvents = false;
     }
 
     private void PrepareComicView()
