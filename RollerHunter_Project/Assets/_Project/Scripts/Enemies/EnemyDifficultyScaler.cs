@@ -6,10 +6,10 @@ public class EnemyDifficultyScaler : MonoBehaviour
     public static EnemyDifficultyScaler Instance { get; private set; }
 
     [Header("Scaling Per Player Upgrade")]
-    [SerializeField] private float healthIncreasePerUpgrade = 0.025f;
-    [SerializeField] private float damageIncreasePerUpgrade = 0.015f;
-    [SerializeField] private float speedIncreasePerUpgrade = 0.01f;
-    [SerializeField] private float attackRateIncreasePerUpgrade = 0.005f;
+    [SerializeField] private float healthIncreasePerUpgrade = 0.03f;
+    [SerializeField] private float damageIncreasePerUpgrade = 0.02f;
+    [SerializeField] private float speedIncreasePerUpgrade = 0.015f;
+    [SerializeField] private float attackRateIncreasePerUpgrade = 0.01f;
 
     public float HealthMultiplier { get; private set; } = 1f;
     public float DamageMultiplier { get; private set; } = 1f;
