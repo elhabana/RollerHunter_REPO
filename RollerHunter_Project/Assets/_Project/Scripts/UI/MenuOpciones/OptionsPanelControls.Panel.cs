@@ -41,6 +41,25 @@ public partial class OptionsPanelControls
         }
     }
 
+    private void HandleExitButtonPressed()
+    {
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GameplaySceneName)
+        {
+            LoadMainMenuScene();
+            return;
+        }
+
+        CloseOptionsPanel();
+    }
+
+    private void LoadMainMenuScene()
+    {
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        UnityEngine.SceneManagement.SceneManager.LoadScene(MainMenuSceneName);
+    }
+
     private void ResolveOptionsCanvas()
     {
         if (optionsCanvas == null)

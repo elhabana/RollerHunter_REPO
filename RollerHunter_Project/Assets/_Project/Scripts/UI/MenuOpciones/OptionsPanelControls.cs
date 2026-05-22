@@ -1,9 +1,12 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public partial class OptionsPanelControls : MonoBehaviour
 {
+    private const string GameplaySceneName = "Gameplay";
+    private const string MainMenuSceneName = "MainMenu";
     private const string VolumePrefsKey = "volumenAudio";
     private const float DefaultVolume = 0.5f;
     private const int OptionsSortingOrder = 10000;
@@ -72,6 +75,7 @@ public partial class OptionsPanelControls : MonoBehaviour
 
         if (exitButton != null)
         {
+            exitButton.onClick.RemoveListener(HandleExitButtonPressed);
             exitButton.onClick.RemoveListener(CloseOptionsPanel);
         }
     }
@@ -127,8 +131,9 @@ public partial class OptionsPanelControls : MonoBehaviour
         if (exitButton == null)
             return;
 
+        exitButton.onClick.RemoveListener(HandleExitButtonPressed);
         exitButton.onClick.RemoveListener(CloseOptionsPanel);
-        exitButton.onClick.AddListener(CloseOptionsPanel);
+        exitButton.onClick.AddListener(HandleExitButtonPressed);
     }
 
     private void SetSensitivity(float value)
