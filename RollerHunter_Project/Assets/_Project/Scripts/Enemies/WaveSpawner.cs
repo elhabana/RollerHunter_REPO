@@ -322,6 +322,21 @@ public partial class WaveSpawner : MonoBehaviour
         enemyRoster?.Clear();
     }
 
+    public void AbortGameplayAndClearEnemies()
+    {
+        if (activeWaveCoroutine != null)
+        {
+            StopCoroutine(activeWaveCoroutine);
+            activeWaveCoroutine = null;
+        }
+
+        executionCoordinator?.CancelActiveWaveState();
+        objectiveDirector?.ClearActiveTarget();
+        objectiveDirector?.HideObjective();
+        enemyRoster?.Clear();
+        RuntimePrefabPool.ClearAll();
+    }
+
     private void HandleActiveWaveTargetDestroyed(DefendableBuilding destroyedBuilding)
     {
         if (executionCoordinator == null || !executionCoordinator.IsWaveRunning || destroyedBuilding == null || objectiveDirector == null)

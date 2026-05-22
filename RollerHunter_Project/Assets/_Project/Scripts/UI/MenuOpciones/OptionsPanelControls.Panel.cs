@@ -57,7 +57,26 @@ public partial class OptionsPanelControls
         Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        CleanupGameplayBeforeMainMenuLoad();
         UnityEngine.SceneManagement.SceneManager.LoadScene(MainMenuSceneName);
+    }
+
+    private void CleanupGameplayBeforeMainMenuLoad()
+    {
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != GameplaySceneName)
+            return;
+
+        WaveSpawner[] waveSpawners = FindObjectsByType<WaveSpawner>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        for (int i = 0; i < waveSpawners.Length; i++)
+        {
+            if (waveSpawners[i] != null)
+            {
+                waveSpawners[i].AbortGameplayAndClearEnemies();
+            }
+        }
     }
 
     private void ResolveOptionsCanvas()
