@@ -13,10 +13,11 @@ public class MainMenuMouseParallax : MonoBehaviour
 
         [NonSerialized] private Vector2 initialPosition;
         [NonSerialized] private Vector2 initialSizeDelta;
+        [NonSerialized] private Vector2 motionVariation = Vector2.one;
         [NonSerialized] private Vector2 currentVelocity;
         [NonSerialized] private bool initialized;
 
-        public void Initialize()
+        public void Initialize(float randomMovementVariation)
         {
             if (target == null)
                 return;
@@ -39,6 +40,7 @@ public class MainMenuMouseParallax : MonoBehaviour
                 target.sizeDelta = initialSizeDelta + overscan;
             }
 
+            motionVariation = GetRandomMotionVariation(randomMovementVariation);
             currentVelocity = Vector2.zero;
         }
 
@@ -47,7 +49,8 @@ public class MainMenuMouseParallax : MonoBehaviour
             if (target == null)
                 return;
 
-            Vector2 targetPosition = initialPosition + Vector2.Scale(direction, movement);
+            Vector2 variedMovement = Vector2.Scale(movement, motionVariation);
+            Vector2 targetPosition = initialPosition + Vector2.Scale(direction, variedMovement);
 
             if (smoothTime <= 0f)
             {
@@ -71,7 +74,21 @@ public class MainMenuMouseParallax : MonoBehaviour
 
             target.anchoredPosition = initialPosition;
             target.sizeDelta = initialSizeDelta;
+            motionVariation = Vector2.one;
             currentVelocity = Vector2.zero;
+        }
+
+        private Vector2 GetRandomMotionVariation(float randomMovementVariation)
+        {
+            if (randomMovementVariation <= 0f)
+                return Vector2.one;
+
+            float min = Mathf.Max(0f, 1f - randomMovementVariation);
+            float max = 1f + randomMovementVariation;
+
+            return new Vector2(
+                UnityEngine.Random.Range(min, max),
+                UnityEngine.Random.Range(min, max));
         }
     }
 
@@ -82,6 +99,7 @@ public class MainMenuMouseParallax : MonoBehaviour
     [SerializeField] private float smoothing = 8f;
     [SerializeField] private bool invertDirection = true;
     [SerializeField] private bool resetWhenMouseLeavesScreen = true;
+    [SerializeField] [Range(0f, 0.5f)] private float randomMovementVariation = 0.15f;
 
     private void Awake()
     {
@@ -131,7 +149,7 @@ public class MainMenuMouseParallax : MonoBehaviour
 
         for (int i = 0; i < layers.Length; i++)
         {
-            layers[i]?.Initialize();
+            layers[i]?.Initialize(randomMovementVariation);
         }
     }
 
