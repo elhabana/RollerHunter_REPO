@@ -4,9 +4,6 @@ using UnityEngine.UI;
 
 public partial class OptionsPanelControls : MonoBehaviour
 {
-    private const float DefaultMouseSensitivity = 70f;
-    private const float MinMouseSensitivity = 1f;
-    private const float MaxMouseSensitivity = 200f;
     private const string VolumePrefsKey = "volumenAudio";
     private const float DefaultVolume = 0.5f;
     private const int OptionsSortingOrder = 10000;
@@ -84,19 +81,19 @@ public partial class OptionsPanelControls : MonoBehaviour
         if (sensitivitySlider == null)
             return;
 
-        sensitivitySlider.minValue = MinMouseSensitivity;
-        sensitivitySlider.maxValue = MaxMouseSensitivity;
+        sensitivitySlider.minValue = 0f;
+        sensitivitySlider.maxValue = 1f;
         sensitivitySlider.wholeNumbers = false;
         sensitivitySlider.onValueChanged.RemoveListener(SetSensitivity);
         sensitivitySlider.onValueChanged.AddListener(SetSensitivity);
 
         float currentSensitivity = cameraController != null
             ? cameraController.CurrentMouseSensitivity
-            : DefaultMouseSensitivity;
+            : CameraController.DefaultMouseSensitivity;
 
-        float savedSensitivity = PlayerPrefs.GetFloat(CameraController.MouseSensitivityPrefsKey, currentSensitivity);
-        sensitivitySlider.SetValueWithoutNotify(Mathf.Clamp(savedSensitivity, MinMouseSensitivity, MaxMouseSensitivity));
-        SetSensitivity(sensitivitySlider.value);
+        float savedSliderValue = CameraController.GetSavedMouseSensitivitySliderValue(currentSensitivity);
+        sensitivitySlider.SetValueWithoutNotify(savedSliderValue);
+        ApplySensitivityToCamera(savedSliderValue);
     }
 
     private void ConfigureVolumeSlider()
@@ -136,9 +133,13 @@ public partial class OptionsPanelControls : MonoBehaviour
 
     private void SetSensitivity(float value)
     {
-        float sensitivity = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
-        PlayerPrefs.SetFloat(CameraController.MouseSensitivityPrefsKey, sensitivity);
+        float sliderValue = Mathf.Clamp01(value);
+        CameraController.SaveMouseSensitivitySliderValue(sliderValue);
+        ApplySensitivityToCamera(sliderValue);
+    }
 
+    private void ApplySensitivityToCamera(float sliderValue)
+    {
         if (cameraController == null)
         {
             cameraController = GameplayReferenceCache.GetCameraController();
@@ -146,7 +147,7 @@ public partial class OptionsPanelControls : MonoBehaviour
 
         if (cameraController != null)
         {
-            cameraController.SetMouseSensitivity(sensitivity);
+            cameraController.SetMouseSensitivityFromSlider(sliderValue);
         }
     }
 

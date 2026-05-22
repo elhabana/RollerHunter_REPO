@@ -22,6 +22,12 @@ public class PlayerCombat : MonoBehaviour
 
     private void Update()
     {
+        if (IsLoadingScreenVisible())
+        {
+            HideCrosshairsForLoading();
+            return;
+        }
+
         HandleCombatInput();
         UpdateCrosshairState();
     }
@@ -130,6 +136,28 @@ public class PlayerCombat : MonoBehaviour
         {
             autoAimCrosshair.anchoredPosition = localPoint;
         }
+    }
+
+    private void HideCrosshairsForLoading()
+    {
+        ResolveCrosshairReferences();
+
+        if (freeCrosshair != null && freeCrosshair.gameObject.activeSelf)
+        {
+            freeCrosshair.gameObject.SetActive(false);
+        }
+
+        if (autoAimCrosshair != null && autoAimCrosshair.gameObject.activeSelf)
+        {
+            autoAimCrosshair.gameObject.SetActive(false);
+        }
+
+        lastAutoAimCrosshairState = null;
+    }
+
+    private bool IsLoadingScreenVisible()
+    {
+        return UILoading.IsAnyVisible;
     }
 
     private void WarnIfReferencesAreMissing()

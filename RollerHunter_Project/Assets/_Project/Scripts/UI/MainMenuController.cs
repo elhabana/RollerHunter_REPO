@@ -63,7 +63,6 @@ public class MainMenuController : MonoBehaviour
         Time.timeScale = 1f;
 
         loadingPanel = ResolveLoadingPanel();
-        HidePlayerNameUI();
 
         if (loadingPanel == null)
         {

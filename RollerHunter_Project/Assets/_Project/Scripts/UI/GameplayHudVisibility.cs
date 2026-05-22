@@ -4,6 +4,18 @@ using UnityEngine.UI;
 
 public class GameplayHudVisibility : MonoBehaviour
 {
+    private static readonly string[] RequiredGameplayIconNames =
+    {
+        "IconoConfig",
+        "IconoJugador"
+    };
+
+    private static readonly string[] GameplayCrosshairNames =
+    {
+        "Crosshair",
+        "CrosshairAutoAim"
+    };
+
     private static readonly string[] DefaultObjectNames =
     {
         "Button_Options (1)",
@@ -30,6 +42,8 @@ public class GameplayHudVisibility : MonoBehaviour
         public bool PreviousInteractable;
         public bool PreviousBlocksRaycasts;
         public bool PreviousSelectableInteractable;
+        public bool UseActiveToggle;
+        public bool PreviousActiveSelf;
     }
 
     private void Awake()
@@ -40,11 +54,14 @@ public class GameplayHudVisibility : MonoBehaviour
 
     private void Update()
     {
-        bool shouldShow = !UILoading.IsAnyVisible;
+        if (!UILoading.IsAnyVisible)
+            return;
 
-        if (shouldShow != isShowing)
+        HideGameplayIntroIconsForLoading();
+
+        if (isShowing)
         {
-            SetGameplayHudVisible(shouldShow);
+            SetGameplayHudVisible(false);
         }
     }
 
@@ -68,7 +85,8 @@ public class GameplayHudVisibility : MonoBehaviour
 
         if (includeOptionsButton)
         {
-            AddNamedTargets(DefaultObjectNames);
+            AddNamedTargets(RequiredGameplayIconNames, true);
+            AddNamedTargets(DefaultObjectNames, false);
         }
     }
 
@@ -79,7 +97,89 @@ public class GameplayHudVisibility : MonoBehaviour
             RefreshTargets();
         }
 
+        if (!visible)
+        {
+            HideGameplayIntroIconsForLoading();
+        }
+
         ApplyVisibility(visible);
+    }
+
+    public void ShowAfterComicVideo()
+    {
+        RefreshTargets();
+        ApplyVisibility(true);
+        ShowGameplayIntroIconsAfterComic();
+    }
+
+    public static void HideGameplayIntroIconsForLoading()
+    {
+        SetGameplayIntroIconsActive(false);
+        SetGameplayCrosshairsActive(false, false);
+    }
+
+    public static void ShowGameplayIntroIconsAfterComic()
+    {
+        SetGameplayIntroIconsActive(true);
+        SetGameplayCrosshairsActive(true, false);
+    }
+
+    private static void SetGameplayIntroIconsActive(bool active)
+    {
+        for (int i = 0; i < RequiredGameplayIconNames.Length; i++)
+        {
+            GameObject iconObject = FindSceneObjectByExactName(RequiredGameplayIconNames[i]);
+
+            if (iconObject != null && iconObject.activeSelf != active)
+            {
+                iconObject.SetActive(active);
+            }
+        }
+    }
+
+    private static GameObject FindSceneObjectByExactName(string objectName)
+    {
+        GameObject cachedObject = GameplayReferenceCache.FindSceneObjectByName(objectName);
+
+        if (cachedObject != null)
+            return cachedObject;
+
+        Transform[] transforms = FindObjectsByType<Transform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None
+        );
+
+        for (int i = 0; i < transforms.Length; i++)
+        {
+            Transform candidate = transforms[i];
+
+            if (candidate != null && candidate.name == objectName)
+            {
+                return candidate.gameObject;
+            }
+        }
+
+        return null;
+    }
+
+    private static void SetGameplayCrosshairsActive(bool freeCrosshairActive, bool autoAimCrosshairActive)
+    {
+        for (int i = 0; i < GameplayCrosshairNames.Length; i++)
+        {
+            GameObject crosshairObject = FindSceneObjectByExactName(GameplayCrosshairNames[i]);
+
+            if (crosshairObject == null)
+                continue;
+
+            bool active = crosshairObject.name == "Crosshair"
+                ? freeCrosshairActive
+                : autoAimCrosshairActive;
+
+            if (crosshairObject.activeSelf != active)
+            {
+                crosshairObject.SetActive(active);
+            }
+        }
     }
 
     private void ApplyVisibility(bool visible)
@@ -95,11 +195,19 @@ public class GameplayHudVisibility : MonoBehaviour
             {
                 if (!state.HasStoredState)
                 {
+                    state.PreviousActiveSelf = state.Target.activeSelf;
                     state.PreviousAlpha = state.CanvasGroup.alpha;
                     state.PreviousInteractable = state.CanvasGroup.interactable;
                     state.PreviousBlocksRaycasts = state.CanvasGroup.blocksRaycasts;
                     state.PreviousSelectableInteractable = state.Selectable == null || state.Selectable.interactable;
                     state.HasStoredState = true;
+                }
+
+                if (state.UseActiveToggle)
+                {
+                    state.Target.SetActive(false);
+                    targets[i] = state;
+                    continue;
                 }
 
                 state.CanvasGroup.alpha = 0f;
@@ -113,6 +221,14 @@ public class GameplayHudVisibility : MonoBehaviour
             }
             else if (state.HasStoredState)
             {
+                if (state.UseActiveToggle)
+                {
+                    state.Target.SetActive(true);
+                    state.HasStoredState = false;
+                    targets[i] = state;
+                    continue;
+                }
+
                 state.CanvasGroup.alpha = state.PreviousAlpha;
                 state.CanvasGroup.interactable = state.PreviousInteractable;
                 state.CanvasGroup.blocksRaycasts = state.PreviousBlocksRaycasts;
@@ -126,6 +242,13 @@ public class GameplayHudVisibility : MonoBehaviour
             }
             else
             {
+                if (state.UseActiveToggle)
+                {
+                    state.Target.SetActive(true);
+                    targets[i] = state;
+                    continue;
+                }
+
                 state.CanvasGroup.alpha = 1f;
                 state.CanvasGroup.interactable = true;
                 state.CanvasGroup.blocksRaycasts = true;
@@ -156,11 +279,11 @@ public class GameplayHudVisibility : MonoBehaviour
             if (healthUi == null)
                 continue;
 
-            AddTarget(healthUi.GetVisibilityRoot());
+            AddTarget(healthUi.GetVisibilityRoot(), false);
         }
     }
 
-    private void AddNamedTargets(string[] objectNames)
+    private void AddNamedTargets(string[] objectNames, bool useActiveToggle)
     {
         if (objectNames == null)
             return;
@@ -168,11 +291,16 @@ public class GameplayHudVisibility : MonoBehaviour
         for (int i = 0; i < objectNames.Length; i++)
         {
             GameObject sceneObject = GameplayReferenceCache.FindSceneObjectByName(objectNames[i]);
-            AddTarget(sceneObject);
+            AddTarget(sceneObject, useActiveToggle);
         }
     }
 
     private void AddTarget(GameObject target)
+    {
+        AddTarget(target, false);
+    }
+
+    private void AddTarget(GameObject target, bool useActiveToggle)
     {
         if (target == null || IsLoadingUi(target) || ContainsTarget(target))
             return;
@@ -188,7 +316,8 @@ public class GameplayHudVisibility : MonoBehaviour
         {
             Target = target,
             CanvasGroup = canvasGroup,
-            Selectable = target.GetComponent<Selectable>()
+            Selectable = target.GetComponent<Selectable>(),
+            UseActiveToggle = useActiveToggle
         });
     }
 

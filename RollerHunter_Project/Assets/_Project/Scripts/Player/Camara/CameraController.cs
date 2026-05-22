@@ -2,8 +2,9 @@ using UnityEngine;
 
 public partial class CameraController : MonoBehaviour
 {
-    private const float MinMouseSensitivity = 1f;
-    private const float MaxMouseSensitivity = 200f;
+    public const float DefaultMouseSensitivity = 70f;
+    public const float MinMouseSensitivity = 1f;
+    public const float MaxMouseSensitivity = 200f;
     public const string MouseSensitivityPrefsKey = "mouseSensitivity";
 
     public static bool CaptureMouseOnNextSceneLoad { get; set; }
@@ -175,15 +176,73 @@ public partial class CameraController : MonoBehaviour
 
     public void SetMouseSensitivity(float value)
     {
-        mouseSensitivity = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+        mouseSensitivity = NormalizeMouseSensitivity(value, mouseSensitivity);
+    }
+
+    public void SetMouseSensitivityFromSlider(float sliderValue)
+    {
+        SetMouseSensitivity(SliderValueToMouseSensitivity(sliderValue));
+    }
+
+    public static float GetSavedMouseSensitivity(float fallback = DefaultMouseSensitivity)
+    {
+        return SliderValueToMouseSensitivity(GetSavedMouseSensitivitySliderValue(fallback));
+    }
+
+    public static float GetSavedMouseSensitivitySliderValue(float fallbackSensitivity = DefaultMouseSensitivity)
+    {
+        float fallbackSliderValue = MouseSensitivityToSliderValue(fallbackSensitivity);
+
+        if (!PlayerPrefs.HasKey(MouseSensitivityPrefsKey))
+            return fallbackSliderValue;
+
+        float savedSliderValue = PlayerPrefs.GetFloat(MouseSensitivityPrefsKey, fallbackSliderValue);
+
+        if (savedSliderValue > 1f)
+        {
+            savedSliderValue = MouseSensitivityToSliderValue(savedSliderValue);
+            PlayerPrefs.SetFloat(MouseSensitivityPrefsKey, savedSliderValue);
+            PlayerPrefs.Save();
+        }
+
+        return Mathf.Clamp01(savedSliderValue);
+    }
+
+    public static void SaveMouseSensitivitySliderValue(float sliderValue)
+    {
+        PlayerPrefs.SetFloat(MouseSensitivityPrefsKey, Mathf.Clamp01(sliderValue));
+        PlayerPrefs.Save();
     }
 
     private void ApplySavedMouseSensitivity()
     {
-        if (PlayerPrefs.HasKey(MouseSensitivityPrefsKey))
+        SetMouseSensitivity(GetSavedMouseSensitivity(mouseSensitivity));
+    }
+
+    private static float NormalizeMouseSensitivity(float value, float fallback)
+    {
+        if (float.IsNaN(value) || float.IsInfinity(value) || value <= 0f)
         {
-            SetMouseSensitivity(PlayerPrefs.GetFloat(MouseSensitivityPrefsKey, mouseSensitivity));
+            value = fallback;
         }
+
+        if (float.IsNaN(value) || float.IsInfinity(value) || value <= 0f)
+        {
+            value = DefaultMouseSensitivity;
+        }
+
+        return Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+    }
+
+    private static float SliderValueToMouseSensitivity(float sliderValue)
+    {
+        return Mathf.Lerp(MinMouseSensitivity, MaxMouseSensitivity, Mathf.Clamp01(sliderValue));
+    }
+
+    private static float MouseSensitivityToSliderValue(float sensitivity)
+    {
+        float normalizedSensitivity = NormalizeMouseSensitivity(sensitivity, DefaultMouseSensitivity);
+        return Mathf.InverseLerp(MinMouseSensitivity, MaxMouseSensitivity, normalizedSensitivity);
     }
 
 }

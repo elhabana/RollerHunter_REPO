@@ -40,7 +40,7 @@ public partial class CameraController
         followSpeed = cameraConfig.followSpeed;
         snapFollowDuringAutoAim = cameraConfig.snapFollowDuringAutoAim;
         autoAimFollowSpeedMultiplier = cameraConfig.autoAimFollowSpeedMultiplier;
-        mouseSensitivity = cameraConfig.mouseSensitivity;
+        mouseSensitivity = GetSavedMouseSensitivity(cameraConfig.mouseSensitivity);
         minPitch = cameraConfig.minPitch;
         maxPitch = cameraConfig.maxPitch;
         autoAimRotationSpeed = cameraConfig.autoAimRotationSpeed;

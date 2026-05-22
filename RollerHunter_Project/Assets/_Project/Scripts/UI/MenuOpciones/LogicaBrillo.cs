@@ -4,10 +4,6 @@ using TMPro;
 
 public class LogicaBrillo : MonoBehaviour
 {
-    private const float DefaultMouseSensitivity = 70f;
-    private const float MinMouseSensitivity = 1f;
-    private const float MaxMouseSensitivity = 200f;
-
     public Slider slider;
     public float sliderValue;
     public Image panelBrillo;
@@ -37,13 +33,13 @@ public class LogicaBrillo : MonoBehaviour
 
     private void Start()
     {
-        ApplyValue(sliderValue);
+        ApplyValueToCamera(sliderValue);
     }
 
     public void ChangeSlider(float valor)
     {
         sliderValue = valor;
-        ApplyValue(sliderValue);
+        SaveAndApplyValue(sliderValue);
     }
 
     private void ResolveReferences()
@@ -75,24 +71,28 @@ public class LogicaBrillo : MonoBehaviour
         if (slider == null)
             return;
 
-        slider.minValue = MinMouseSensitivity;
-        slider.maxValue = MaxMouseSensitivity;
+        slider.minValue = 0f;
+        slider.maxValue = 1f;
         slider.wholeNumbers = false;
 
         float currentSensitivity = cameraController != null
             ? cameraController.CurrentMouseSensitivity
-            : DefaultMouseSensitivity;
+            : CameraController.DefaultMouseSensitivity;
 
-        sliderValue = PlayerPrefs.GetFloat(CameraController.MouseSensitivityPrefsKey, currentSensitivity);
-        slider.SetValueWithoutNotify(Mathf.Clamp(sliderValue, MinMouseSensitivity, MaxMouseSensitivity));
+        sliderValue = CameraController.GetSavedMouseSensitivitySliderValue(currentSensitivity);
+        slider.SetValueWithoutNotify(sliderValue);
+        ApplyValueToCamera(sliderValue);
     }
 
-    private void ApplyValue(float value)
+    private void SaveAndApplyValue(float value)
     {
-        float sensitivity = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
-        sliderValue = sensitivity;
-        PlayerPrefs.SetFloat(CameraController.MouseSensitivityPrefsKey, sensitivity);
+        sliderValue = Mathf.Clamp01(value);
+        CameraController.SaveMouseSensitivitySliderValue(sliderValue);
+        ApplyValueToCamera(sliderValue);
+    }
 
+    private void ApplyValueToCamera(float sliderSensitivity)
+    {
         if (cameraController == null)
         {
             cameraController = GameplayReferenceCache.GetCameraController();
@@ -100,7 +100,7 @@ public class LogicaBrillo : MonoBehaviour
 
         if (cameraController != null)
         {
-            cameraController.SetMouseSensitivity(sensitivity);
+            cameraController.SetMouseSensitivityFromSlider(sliderSensitivity);
         }
     }
 

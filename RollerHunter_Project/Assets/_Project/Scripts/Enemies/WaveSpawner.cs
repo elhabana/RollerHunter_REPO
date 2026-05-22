@@ -201,6 +201,7 @@ public partial class WaveSpawner : MonoBehaviour
         ResolveRuntimeReferences();
         RebuildRuntimeCoordinators();
         EnsureGameplayHudVisibility();
+        GameplayHudVisibility.HideGameplayIntroIconsForLoading();
         gameplayHudVisibility?.SetGameplayHudVisible(false);
 
         if (loadingPanel != null)
@@ -238,7 +239,8 @@ public partial class WaveSpawner : MonoBehaviour
             }
         }
 
-        gameplayHudVisibility?.SetGameplayHudVisible(true);
+        gameplayHudVisibility?.ShowAfterComicVideo();
+        GameplayHudVisibility.ShowGameplayIntroIconsAfterComic();
 
         if (startFirstWaveOnStart)
         {

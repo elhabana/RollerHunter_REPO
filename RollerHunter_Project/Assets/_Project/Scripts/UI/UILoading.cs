@@ -104,6 +104,7 @@ public partial class UILoading : MonoBehaviour
             panelRoot.SetActive(true);
         }
 
+        GameplayHudVisibility.HideGameplayIntroIconsForLoading();
         SetMouseBlocking(true);
         HideCursorForLoading();
         ApplySiblingUiVisibilityForShow();
