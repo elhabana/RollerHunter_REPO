@@ -38,6 +38,7 @@ public partial class WaveSpawner
             musicPlayer,
             roundMusicVolume,
             activeTargetsPerWave,
+            defenseTargetRevealDelay,
             maxAliveEnemies,
             maxConcurrentWaveEnemies,
             HandleBeforeMusicChange
@@ -52,7 +53,12 @@ public partial class WaveSpawner
             objectiveDirector.ClearActiveTarget();
         }
 
-        objectiveDirector = new WaveObjectiveDirector(defendableBuildings, buildingObjectiveUI);
+        objectiveDirector = new WaveObjectiveDirector(
+            defendableBuildings,
+            buildingObjectiveUI,
+            defenseSelectionAudioSource,
+            defenseSelectionClip,
+            defenseSelectionVolume);
         objectiveDirector.OnActiveTargetDestroyed += HandleActiveWaveTargetDestroyed;
     }
 

@@ -91,6 +91,27 @@ public partial class UIBuildingObjective
         RevealAssignedSlots();
     }
 
+    public void SetDefendIconActive(DefendableBuilding building, bool active)
+    {
+        BuildingHealthSlot slot = GetSlotForBuilding(building);
+
+        if (slot == null)
+            return;
+
+        SetSlotDefendIconActive(slot, active);
+    }
+
+    public void ClearDefendIcons()
+    {
+        if (healthSlots == null)
+            return;
+
+        for (int i = 0; i < healthSlots.Length; i++)
+        {
+            SetSlotDefendIconActive(healthSlots[i], false);
+        }
+    }
+
     private void HandleBuildingHealthChanged(DefendableBuilding building)
     {
         currentBuilding = building;

@@ -153,6 +153,10 @@ public partial class WaveSpawner : MonoBehaviour
     [Header("Audio")]
     [SerializeField] private MainMenuMusicPlayer musicPlayer;
     [SerializeField] [Range(0f, 1f)] private float roundMusicVolume = 0.1f;
+    [SerializeField] private AudioSource defenseSelectionAudioSource;
+    [SerializeField] private AudioClip defenseSelectionClip;
+    [SerializeField] [Range(0f, 1f)] private float defenseSelectionVolume = 1f;
+    [SerializeField] [Min(0f)] private float defenseTargetRevealDelay = 0.6f;
     [SerializeField] private bool preloadWaveMusicOnStart = true;
     [SerializeField] private bool warmupWaveAssetsInBackground = true;
 

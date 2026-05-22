@@ -13,6 +13,7 @@ public partial class UIBuildingObjective : MonoBehaviour
         public GameObject root;
         public TMP_Text buildingNameText;
         public Slider healthSlider;
+        public GameObject defendIcon;
 
         [System.NonSerialized] public DefendableBuilding building;
         [System.NonSerialized] public CanvasGroup canvasGroup;

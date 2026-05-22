@@ -67,7 +67,9 @@ public partial class UIBuildingObjective
         ResolveSlotRoot(slot);
         ResolveSlotComponents(slot);
         ResolveSlotKey(slot);
+        ResolveSlotDefendIcon(slot);
         ResolveSlotCanvasGroup(slot);
+        SetSlotDefendIconActive(slot, false);
         SetSlotVisible(slot, slot.building != null);
     }
 
@@ -92,6 +94,15 @@ public partial class UIBuildingObjective
         {
             slot.healthSlider = slot.root.GetComponentInChildren<Slider>(true);
         }
+    }
+
+    private void ResolveSlotDefendIcon(BuildingHealthSlot slot)
+    {
+        if (slot.defendIcon != null || slot.root == null)
+            return;
+
+        Transform defendIconTransform = FindChildRecursive(slot.root.transform, "DefendIcon");
+        slot.defendIcon = defendIconTransform != null ? defendIconTransform.gameObject : null;
     }
 
     private void ResolveSlotKey(BuildingHealthSlot slot)
@@ -165,5 +176,43 @@ public partial class UIBuildingObjective
         {
             slot.root.SetActive(shouldShow);
         }
+    }
+
+    private void SetSlotDefendIconActive(BuildingHealthSlot slot, bool active)
+    {
+        if (slot == null)
+            return;
+
+        ResolveSlotDefendIcon(slot);
+
+        if (slot.defendIcon != null && slot.defendIcon.activeSelf != active)
+        {
+            slot.defendIcon.SetActive(active);
+        }
+    }
+
+    private Transform FindChildRecursive(Transform parent, string childName)
+    {
+        if (parent == null || string.IsNullOrEmpty(childName))
+            return null;
+
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform child = parent.GetChild(i);
+
+            if (child.name == childName)
+            {
+                return child;
+            }
+
+            Transform nestedChild = FindChildRecursive(child, childName);
+
+            if (nestedChild != null)
+            {
+                return nestedChild;
+            }
+        }
+
+        return null;
     }
 }

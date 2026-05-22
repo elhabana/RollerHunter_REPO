@@ -13,6 +13,7 @@ public sealed class WaveExecutionCoordinator
     private readonly MainMenuMusicPlayer musicPlayer;
     private readonly float roundMusicVolume;
     private readonly int activeTargetsPerWave;
+    private readonly float defenseTargetRevealDelay;
     private readonly int maxAliveEnemies;
     private readonly int maxConcurrentWaveEnemies;
     private readonly Func<AudioClip, int, IEnumerator> beforeMusicChange;
@@ -25,6 +26,7 @@ public sealed class WaveExecutionCoordinator
         MainMenuMusicPlayer musicPlayer,
         float roundMusicVolume,
         int activeTargetsPerWave,
+        float defenseTargetRevealDelay,
         int maxAliveEnemies,
         int maxConcurrentWaveEnemies,
         Func<AudioClip, int, IEnumerator> beforeMusicChange)
@@ -36,6 +38,7 @@ public sealed class WaveExecutionCoordinator
         this.musicPlayer = musicPlayer;
         this.roundMusicVolume = roundMusicVolume;
         this.activeTargetsPerWave = Mathf.Max(1, activeTargetsPerWave);
+        this.defenseTargetRevealDelay = Mathf.Max(0f, defenseTargetRevealDelay);
         this.maxAliveEnemies = Mathf.Max(1, maxAliveEnemies);
         this.maxConcurrentWaveEnemies = Mathf.Max(1, maxConcurrentWaveEnemies);
         this.beforeMusicChange = beforeMusicChange;
@@ -132,7 +135,10 @@ public sealed class WaveExecutionCoordinator
             uiWave.HideWaveUI();
         }
 
-        objectiveDirector?.ShowActiveTargets();
+        if (objectiveDirector != null)
+        {
+            yield return objectiveDirector.RevealActiveTargetsSequential(defenseTargetRevealDelay);
+        }
 
         int enemyIndex = 0;
         int concurrentSpawnLimit = Mathf.Min(maxAliveEnemies, maxConcurrentWaveEnemies);

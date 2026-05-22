@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -6,13 +7,25 @@ public sealed class WaveObjectiveDirector
 {
     private readonly DefendableBuilding[] defendableBuildings;
     private readonly UIBuildingObjective buildingObjectiveUI;
+    private readonly AudioSource defenseSelectionAudioSource;
+    private readonly AudioClip defenseSelectionClip;
+    private readonly float defenseSelectionVolume;
     private readonly List<DefendableBuilding> activeTargetBuildings = new List<DefendableBuilding>();
+    private readonly List<DefendableBuilding> revealTargetsBuffer = new List<DefendableBuilding>(4);
     private readonly List<DefendableBuilding> aliveBuildingsBuffer = new List<DefendableBuilding>(8);
 
-    public WaveObjectiveDirector(DefendableBuilding[] defendableBuildings, UIBuildingObjective buildingObjectiveUI)
+    public WaveObjectiveDirector(
+        DefendableBuilding[] defendableBuildings,
+        UIBuildingObjective buildingObjectiveUI,
+        AudioSource defenseSelectionAudioSource,
+        AudioClip defenseSelectionClip,
+        float defenseSelectionVolume)
     {
         this.defendableBuildings = defendableBuildings;
         this.buildingObjectiveUI = buildingObjectiveUI;
+        this.defenseSelectionAudioSource = defenseSelectionAudioSource;
+        this.defenseSelectionClip = defenseSelectionClip;
+        this.defenseSelectionVolume = Mathf.Clamp01(defenseSelectionVolume);
     }
 
     public DefendableBuilding ActiveTargetBuilding => activeTargetBuildings.Count > 0 ? activeTargetBuildings[0] : null;
@@ -85,6 +98,7 @@ public sealed class WaveObjectiveDirector
         if (building != null)
         {
             AddActiveTargetBuilding(building);
+            RevealActiveTargetNow(building);
         }
     }
 
@@ -104,7 +118,6 @@ public sealed class WaveObjectiveDirector
         activeTargetBuildings.Add(building);
         building.OnDestroyed -= HandleActiveTargetDestroyed;
         building.OnDestroyed += HandleActiveTargetDestroyed;
-        building.PlayRoundMarkerVfx();
     }
 
     public void ShowActiveTarget()
@@ -120,13 +133,42 @@ public sealed class WaveObjectiveDirector
         buildingObjectiveUI.ShowBuildings(activeTargetBuildings);
     }
 
+    public IEnumerator RevealActiveTargetsSequential(float revealDelay)
+    {
+        ShowActiveTargets();
+
+        float delay = Mathf.Max(0f, revealDelay);
+        revealTargetsBuffer.Clear();
+        revealTargetsBuffer.AddRange(activeTargetBuildings);
+
+        for (int i = 0; i < revealTargetsBuffer.Count; i++)
+        {
+            DefendableBuilding building = revealTargetsBuffer[i];
+
+            if (building == null || building.IsDestroyed || !activeTargetBuildings.Contains(building))
+                continue;
+
+            RevealActiveTargetNow(building);
+
+            if (delay > 0f && i < revealTargetsBuffer.Count - 1)
+            {
+                yield return new WaitForSeconds(delay);
+            }
+        }
+
+        revealTargetsBuffer.Clear();
+    }
+
     public void HideObjective()
     {
+        buildingObjectiveUI?.ClearDefendIcons();
         buildingObjectiveUI?.Hide();
     }
 
     public void ClearActiveTarget()
     {
+        buildingObjectiveUI?.ClearDefendIcons();
+
         for (int i = 0; i < activeTargetBuildings.Count; i++)
         {
             DefendableBuilding building = activeTargetBuildings[i];
@@ -154,7 +196,26 @@ public sealed class WaveObjectiveDirector
 
         building.OnDestroyed -= HandleActiveTargetDestroyed;
         building.StopRoundMarkerVfx();
+        buildingObjectiveUI?.SetDefendIconActive(building, false);
         activeTargetBuildings.Remove(building);
+    }
+
+    private void PlayDefenseSelectionSound()
+    {
+        if (defenseSelectionAudioSource == null || defenseSelectionClip == null)
+            return;
+
+        defenseSelectionAudioSource.PlayOneShot(defenseSelectionClip, defenseSelectionVolume);
+    }
+
+    private void RevealActiveTargetNow(DefendableBuilding building)
+    {
+        if (building == null || building.IsDestroyed)
+            return;
+
+        building.PlayRoundMarkerVfx();
+        buildingObjectiveUI?.SetDefendIconActive(building, true);
+        PlayDefenseSelectionSound();
     }
 
     private DefendableBuilding GetRandomAliveBuilding()

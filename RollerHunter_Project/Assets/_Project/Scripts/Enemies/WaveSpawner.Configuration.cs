@@ -34,6 +34,8 @@ public partial class WaveSpawner
         commonVariantMinimumShare = Mathf.Clamp01(commonVariantMinimumShare);
         NormalizeEnemyVariants(enemyVariants);
         activeTargetsPerWave = activeTargetsPerWave <= 0 ? 2 : activeTargetsPerWave;
+        defenseSelectionVolume = Mathf.Clamp01(defenseSelectionVolume);
+        defenseTargetRevealDelay = Mathf.Max(0f, defenseTargetRevealDelay);
 
         if (activeTargetsPerWave > 1)
         {

@@ -6,6 +6,8 @@ using UnityEngine.Profiling;
 
 public partial class WaveSpawner
 {
+    private const string DefenseSelectionClipAssetPath = "Assets/_Project/Art/Assets/sworddefend.mp3";
+
     private void ResolveSceneReferences()
     {
         if (buildingObjectiveUI == null)
@@ -39,6 +41,8 @@ public partial class WaveSpawner
                 defendableBuildings = aliveBuildingsBuffer.ToArray();
             }
         }
+
+        ResolveDefenseSelectionAudioReferences();
     }
 
     private void ResolveRuntimeReferences()
@@ -84,6 +88,52 @@ public partial class WaveSpawner
         if (loadingPanel == null || loadingPanel.IsPersistentTransitionInstance)
         {
             loadingPanel = ResolveSceneLoadingPanel() ?? activeLoadingPanel ?? loadingPanel;
+        }
+
+        ResolveDefenseSelectionAudioReferences();
+    }
+
+    private void ResolveDefenseSelectionAudioReferences()
+    {
+#if UNITY_EDITOR
+        if (defenseSelectionClip == null)
+        {
+            defenseSelectionClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(DefenseSelectionClipAssetPath);
+        }
+#endif
+
+        PreloadDefenseSelectionClip();
+
+        if (defenseSelectionClip == null || defenseSelectionAudioSource != null)
+        {
+            ConfigureDefenseSelectionAudioSource();
+            return;
+        }
+
+        defenseSelectionAudioSource = gameObject.AddComponent<AudioSource>();
+        ConfigureDefenseSelectionAudioSource();
+    }
+
+    private void ConfigureDefenseSelectionAudioSource()
+    {
+        if (defenseSelectionAudioSource == null)
+            return;
+
+        defenseSelectionAudioSource.enabled = true;
+        defenseSelectionAudioSource.playOnAwake = false;
+        defenseSelectionAudioSource.loop = false;
+        defenseSelectionAudioSource.spatialBlend = 0f;
+        defenseSelectionAudioSource.volume = 1f;
+    }
+
+    private void PreloadDefenseSelectionClip()
+    {
+        if (defenseSelectionClip == null || defenseSelectionClip.loadType == AudioClipLoadType.Streaming)
+            return;
+
+        if (defenseSelectionClip.loadState == AudioDataLoadState.Unloaded)
+        {
+            defenseSelectionClip.LoadAudioData();
         }
     }
 
