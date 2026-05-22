@@ -25,6 +25,7 @@ public partial class ScoreManager : MonoBehaviour
     private bool hasAppliedScoreTextVisibility;
     private bool scoreTextForcedHidden;
     private bool scoreSuppressedByWavePanel;
+    private int lastScoredSurvivalSecond = int.MinValue;
     private CanvasGroup addedScoreCanvasGroup;
     private RectTransform addedScoreRectTransform;
     private Vector2 addedScoreStartPosition;
@@ -54,13 +55,11 @@ public partial class ScoreManager : MonoBehaviour
 
     private void Update()
     {
-        if (!finalScoreSaved)
-        {
-            survivalTime += Time.deltaTime;
-        }
+        if (finalScoreSaved)
+            return;
 
-        CalculateScore();
-        RefreshScoreText();
+        survivalTime += Time.deltaTime;
+        RefreshScoreForCurrentState(false);
     }
 
     private void EnsureGameplayBinder()
@@ -69,5 +68,17 @@ public partial class ScoreManager : MonoBehaviour
         {
             gameObject.AddComponent<ScoreGameplayBinder>();
         }
+    }
+
+    private void RefreshScoreForCurrentState(bool force)
+    {
+        int survivalSecond = Mathf.RoundToInt(survivalTime);
+
+        if (!force && survivalSecond == lastScoredSurvivalSecond)
+            return;
+
+        lastScoredSurvivalSecond = survivalSecond;
+        CalculateScore();
+        RefreshScoreText();
     }
 }

@@ -53,5 +53,10 @@ public partial class ScoreManager
         }
 
         UpdateScoreTextVisibility();
+
+        if (!scoreSuppressedByWavePanel)
+        {
+            RefreshScoreForCurrentState(true);
+        }
     }
 }

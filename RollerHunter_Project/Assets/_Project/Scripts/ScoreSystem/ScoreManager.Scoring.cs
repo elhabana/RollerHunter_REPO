@@ -13,6 +13,7 @@ public partial class ScoreManager
     public void AddKill()
     {
         enemiesKilled++;
+        RefreshScoreForCurrentState(true);
         ShowAddedScore(KillScore);
     }
 
@@ -24,6 +25,7 @@ public partial class ScoreManager
     public void AddWaveCompleted()
     {
         wavesCompleted++;
+        RefreshScoreForCurrentState(true);
         ShowAddedScore(WaveScore);
     }
 

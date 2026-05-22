@@ -110,7 +110,7 @@ Last audit actions:
 | `MainMenuMusicPlayer.cs` | Component | 1 | Main menu scene. |
 | `MainMenuOptions.cs` | Component | 2 | Main menu scene. |
 | `MenuButtonHoverSound.cs` | Component | 7 | Main menu buttons. |
-| `CodigoVolumen.cs` | Component candidate | 0 | Empty placeholder with no textual refs. Safe to remove later if confirmed unused in Unity. |
+| `CodigoVolumen.cs` | Removed | 0 | Empty placeholder removed during optimization pass. |
 | `LogicaBrillo.cs` | Component | 1 | Main menu scene. Empty `Update()` removed. |
 | `LogicaFullScreen.cs` | Component | 1 | Main menu scene. |
 | `LogicaVolumen.cs` | Component | 1 | Main menu scene. |
