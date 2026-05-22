@@ -67,7 +67,7 @@ public class PlayerDeathCameraSwitch : MonoBehaviour
 
         if (musicPlayer != null && deadCameraMusicClip != null)
         {
-            musicPlayer.FadeToClip(deadCameraMusicClip, deadCameraMusicVolume);
+            musicPlayer.FadeToGameplayClip(deadCameraMusicClip, deadCameraMusicVolume);
         }
 
         Cursor.lockState = CursorLockMode.None;

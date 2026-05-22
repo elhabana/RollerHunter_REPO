@@ -112,7 +112,7 @@ public sealed class WaveExecutionCoordinator
 
         if (musicPlayer != null && wave.musicClip != null)
         {
-            musicPlayer.FadeToClip(wave.musicClip, roundMusicVolume);
+            musicPlayer.FadeToGameplayClip(wave.musicClip, roundMusicVolume);
         }
 
         if (uiWave != null)

@@ -3335,6 +3335,7 @@ MonoBehaviour:
   musicClip: {fileID: 8300000, guid: 718bf4ec94d5eca469358c85a48cba0c, type: 3}
   musicVolume: 0.2
   loop: 1
+  gameplayMusicLoop: 1
   playOnStart: 1
   fadeDuration: 1
 --- !u!114 &927413662

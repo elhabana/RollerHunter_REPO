@@ -9,6 +9,7 @@ public class MainMenuMusicPlayer : MonoBehaviour
     [SerializeField] private AudioClip musicClip;
     [SerializeField] [Range(0f, 1f)] private float musicVolume = 0.6f;
     [SerializeField] private bool loop = true;
+    [SerializeField] private bool gameplayMusicLoop = true;
     [SerializeField] private bool playOnStart = true;
     [SerializeField] private float fadeDuration = 1f;
 
@@ -42,12 +43,12 @@ public class MainMenuMusicPlayer : MonoBehaviour
 
     public void PlayMusic()
     {
-        PlayClip(musicClip, musicVolume, false);
+        PlayClip(musicClip, musicVolume, false, loop);
     }
 
     public void FadeToConfiguredClip()
     {
-        FadeToClip(musicClip, musicVolume);
+        PlayClip(musicClip, musicVolume, true, loop);
     }
 
     public void FadeToClip(AudioClip newClip)
@@ -57,7 +58,12 @@ public class MainMenuMusicPlayer : MonoBehaviour
 
     public void FadeToClip(AudioClip newClip, float targetVolume)
     {
-        PlayClip(newClip, Mathf.Clamp01(targetVolume), true);
+        PlayClip(newClip, Mathf.Clamp01(targetVolume), true, loop);
+    }
+
+    public void FadeToGameplayClip(AudioClip newClip, float targetVolume)
+    {
+        PlayClip(newClip, Mathf.Clamp01(targetVolume), true, gameplayMusicLoop);
     }
 
     public void StopMusic()
@@ -76,7 +82,7 @@ public class MainMenuMusicPlayer : MonoBehaviour
         audioSource.volume = 0f;
     }
 
-    private void PlayClip(AudioClip clipToPlay, float targetVolume, bool useFade)
+    private void PlayClip(AudioClip clipToPlay, float targetVolume, bool useFade, bool shouldLoop)
     {
         if (audioSource == null || clipToPlay == null)
             return;
@@ -85,7 +91,7 @@ public class MainMenuMusicPlayer : MonoBehaviour
 
         if (audioSource.clip == clipToPlay && audioSource.isPlaying)
         {
-            audioSource.loop = loop;
+            audioSource.loop = shouldLoop;
 
             if (fadeCoroutine != null)
             {
@@ -114,17 +120,17 @@ public class MainMenuMusicPlayer : MonoBehaviour
         {
             audioSource.Stop();
             audioSource.clip = clipToPlay;
-            audioSource.loop = loop;
+            audioSource.loop = shouldLoop;
             audioSource.volume = currentTargetVolume;
             audioSource.Play();
             fadeCoroutine = null;
             return;
         }
 
-        fadeCoroutine = StartCoroutine(FadeToClipCoroutine(clipToPlay));
+        fadeCoroutine = StartCoroutine(FadeToClipCoroutine(clipToPlay, shouldLoop));
     }
 
-    private System.Collections.IEnumerator FadeToClipCoroutine(AudioClip nextClip)
+    private System.Collections.IEnumerator FadeToClipCoroutine(AudioClip nextClip, bool shouldLoop)
     {
         if (audioSource.isPlaying && audioSource.volume > 0f)
         {
@@ -133,7 +139,7 @@ public class MainMenuMusicPlayer : MonoBehaviour
 
         audioSource.Stop();
         audioSource.clip = nextClip;
-        audioSource.loop = loop;
+        audioSource.loop = shouldLoop;
         audioSource.volume = 0f;
         audioSource.Play();
 
