@@ -8,6 +8,8 @@ Last audit actions:
 - Checked project serialization settings: `Visible Meta Files` and text serialization are enabled.
 - `Gameplay.unity` should still be verified in Unity because a grep scan reported binary content.
 - Migrated wave code to infinite runtime generation. `Gameplay.unity` is binary, so its old serialized wave array is kept as hidden compatibility data until the scene is opened and saved in Unity.
+- Removed obsolete `LeaderboardManager.cs`; the current leaderboard flow uses `LeaderboardScrollViewUI`, `LeaderboardEntryItemUI`, and `LeaderboardStorage`.
+- Split `EnemyHealth` into partial blocks for health data, lifecycle/pooling, death cleanup, and rendering optimization.
 
 ## Summary
 
@@ -44,7 +46,7 @@ Last audit actions:
 | `EnemyChase.cs` | Component | 1 | Enemy prefab. Largest script and main AI hotspot. |
 | `EnemyConfig.cs` | ScriptableObject | 0 | Config type, no textual config asset found. Expected if using prefab values. |
 | `EnemyDetection.cs` | Component | 1 | Enemy prefab trigger detection. |
-| `EnemyHealth.cs` | Component | 1 | Enemy prefab. |
+| `EnemyHealth.cs` | Component | 1 | Enemy prefab. Split into partial blocks; keep this base script on prefabs. |
 | `EnemyHealthBarUI.cs` | Component | 1 | Enemy prefab. Camera fallback search is throttled. |
 | `EnemyMeleeAttack.cs` | Component | 1 | Enemy prefab attack trigger. |
 | `EnemySpawnFeedback.cs` | Component | 1 | Scene component in test scene. |
@@ -53,7 +55,6 @@ Last audit actions:
 | `WaveConfigMapper.cs` | Helper | 0 | Static mapper for explicit defendable buildings in `WaveSetConfig`. Expected. |
 | `WaveEnemyRoster.cs` | Helper | 0 | Runtime wave state. Expected. |
 | `WaveExecutionCoordinator.cs` | Helper | 0 | Runtime wave execution. Expected. |
-| `WaveFormationPlanner.cs` | Helper | 0 | Runtime formation planner. Expected. |
 | `WaveObjectiveDirector.cs` | Helper | 0 | Runtime defense objective director. Expected. |
 | `WaveProgressionCoordinator.cs` | Helper | 0 | Runtime infinite wave generator. Expected. |
 | `WaveSetConfig.cs` | ScriptableObject | 0 | Config type, no textual config asset found. Create one for Gameplay if you want inspector-driven infinite waves. |
@@ -83,7 +84,7 @@ Last audit actions:
 | Script | Type | Textual refs | Notes |
 | --- | --- | ---: | --- |
 | `LeaderboardEntryItemUI.cs` | Component | 1 | UI prefab. |
-| `LeaderboardManager.cs` | Component | 0 | No textual placement found. Review before relying on it. |
+| `LeaderboardManager.cs` | Removed | 0 | Obsolete text-only leaderboard controller removed. Use `LeaderboardScrollViewUI`. |
 | `LeaderboardPrefabLibrary.cs` | ScriptableObject | 1 | Resource asset exists. |
 | `LeaderboardScrollViewUI.cs` | Runtime/UI component | 0 | Can be found or added by game-over flow. Expected but should be assigned in final scene if possible. |
 | `LeaderboardStorage.cs` | Helper | 0 | Static persistence helper. Expected. |
@@ -165,4 +166,4 @@ Unity validation still needed:
 | Initial enemy count | `WaveSpawner.firstRoundEnemyCount = 3`, or the same field in `WaveSetConfig`. |
 | Round music | `WaveSpawner.waveMusicClips`, or `WaveSetConfig.waveMusicClips`. Order clips from calm to intense; 1-9 spawned enemies use the first clip, 10-19 the second, 20-29 the third, and higher counts stay on the last clip. |
 | Defendable buildings | `WaveSpawner.defendableBuildings`, or `WaveSetConfig.defendableBuildings`. Add only scene `DefendableBuilding` instances here. |
-| Runtime/helper scripts | Do not place `WaveExecutionCoordinator`, `WaveObjectiveDirector`, `WaveProgressionCoordinator`, `WaveStartupCoordinator`, `WaveEnemyRoster`, or `WaveFormationPlanner` in the scene. |
+| Runtime/helper scripts | Do not place `WaveExecutionCoordinator`, `WaveObjectiveDirector`, `WaveProgressionCoordinator`, `WaveStartupCoordinator`, or `WaveEnemyRoster` in the scene. |

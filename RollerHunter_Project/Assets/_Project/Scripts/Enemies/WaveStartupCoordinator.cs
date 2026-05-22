@@ -18,6 +18,7 @@ public sealed class WaveStartupCoordinator
         public WarmupTaskKind Kind;
         public Object Target;
         public int Weight;
+        public int Count;
     }
 
     private readonly GameObject enemyPrefab;
@@ -224,14 +225,14 @@ public sealed class WaveStartupCoordinator
 
         if (spawnFeedback != null && startIndex <= 0)
         {
-            totalWeight += AddWarmupTask(WarmupTaskKind.SpawnFeedback, spawnFeedback, gameplayVfxWarmupCount + 1);
+            totalWeight += AddWarmupTask(WarmupTaskKind.SpawnFeedback, spawnFeedback, gameplayVfxWarmupCount + 1, gameplayVfxWarmupCount);
         }
 
         if (playerShootFeedbacks != null)
         {
             for (int i = 0; i < playerShootFeedbacks.Length; i++)
             {
-                totalWeight += AddWarmupTask(WarmupTaskKind.PlayerShootFeedback, playerShootFeedbacks[i], gameplayVfxWarmupCount * 2 + 3);
+                totalWeight += AddWarmupTask(WarmupTaskKind.PlayerShootFeedback, playerShootFeedbacks[i], gameplayVfxWarmupCount * 2 + 3, gameplayVfxWarmupCount);
             }
         }
 
@@ -239,7 +240,7 @@ public sealed class WaveStartupCoordinator
         {
             for (int i = 0; i < playerDamageFeedbacks.Length; i++)
             {
-                totalWeight += AddWarmupTask(WarmupTaskKind.PlayerDamageFeedback, playerDamageFeedbacks[i], gameplayVfxWarmupCount + 1);
+                totalWeight += AddWarmupTask(WarmupTaskKind.PlayerDamageFeedback, playerDamageFeedbacks[i], gameplayVfxWarmupCount + 1, gameplayVfxWarmupCount);
             }
         }
 
@@ -247,29 +248,49 @@ public sealed class WaveStartupCoordinator
         {
             for (int i = 0; i < defendableBuildings.Length; i++)
             {
-                totalWeight += AddWarmupTask(WarmupTaskKind.DefendableBuilding, defendableBuildings[i], gameplayVfxWarmupCount + 1);
+                totalWeight += AddWarmupTask(WarmupTaskKind.DefendableBuilding, defendableBuildings[i], gameplayVfxWarmupCount + 1, gameplayVfxWarmupCount);
             }
         }
 
-        if (enemyVariants != null && enemyVariants.Length > 0 && enemyPoolWarmupCount > 0)
+        int validEnemyVariantCount = CountValidEnemyVariantPrefabs();
+
+        if (validEnemyVariantCount > 0 && enemyPoolWarmupCount > 0)
         {
-            int variantWarmupCount = Mathf.Max(1, Mathf.CeilToInt((float)enemyPoolWarmupCount / enemyVariants.Length));
+            int variantWarmupCount = Mathf.Max(1, Mathf.CeilToInt((float)enemyPoolWarmupCount / validEnemyVariantCount));
 
             for (int i = 0; i < enemyVariants.Length; i++)
             {
                 GameObject variantPrefab = enemyVariants[i] != null ? enemyVariants[i].prefab : null;
-                totalWeight += AddWarmupTask(WarmupTaskKind.EnemyPool, variantPrefab, variantWarmupCount);
+                totalWeight += AddWarmupTask(WarmupTaskKind.EnemyPool, variantPrefab, variantWarmupCount, variantWarmupCount);
             }
         }
         else if (enemyPrefab != null && enemyPoolWarmupCount > 0)
         {
-            totalWeight += AddWarmupTask(WarmupTaskKind.EnemyPool, enemyPrefab, enemyPoolWarmupCount);
+            totalWeight += AddWarmupTask(WarmupTaskKind.EnemyPool, enemyPrefab, enemyPoolWarmupCount, enemyPoolWarmupCount);
         }
 
         return totalWeight;
     }
 
-    private int AddWarmupTask(WarmupTaskKind kind, Object target, int weight)
+    private int CountValidEnemyVariantPrefabs()
+    {
+        if (enemyVariants == null)
+            return 0;
+
+        int count = 0;
+
+        for (int i = 0; i < enemyVariants.Length; i++)
+        {
+            if (enemyVariants[i] != null && enemyVariants[i].prefab != null)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private int AddWarmupTask(WarmupTaskKind kind, Object target, int weight, int count)
     {
         if (target == null)
             return 0;
@@ -279,7 +300,8 @@ public sealed class WaveStartupCoordinator
         {
             Kind = kind,
             Target = target,
-            Weight = normalizedWeight
+            Weight = normalizedWeight,
+            Count = Mathf.Max(0, count)
         });
 
         return normalizedWeight;
@@ -293,21 +315,21 @@ public sealed class WaveStartupCoordinator
         switch (task.Kind)
         {
             case WarmupTaskKind.SpawnFeedback:
-                yield return ((EnemySpawnFeedback)task.Target).WarmupAsync(gameplayVfxWarmupCount, preloadBudgetPerFrame);
+                yield return ((EnemySpawnFeedback)task.Target).WarmupAsync(task.Count, preloadBudgetPerFrame);
                 break;
             case WarmupTaskKind.PlayerShootFeedback:
-                yield return ((PlayerShootFeedback)task.Target).WarmupAsync(gameplayVfxWarmupCount, preloadBudgetPerFrame);
+                yield return ((PlayerShootFeedback)task.Target).WarmupAsync(task.Count, preloadBudgetPerFrame);
                 break;
             case WarmupTaskKind.PlayerDamageFeedback:
-                yield return ((PlayerDamageVFXFeedback)task.Target).WarmupAsync(gameplayVfxWarmupCount, preloadBudgetPerFrame);
+                yield return ((PlayerDamageVFXFeedback)task.Target).WarmupAsync(task.Count, preloadBudgetPerFrame);
                 break;
             case WarmupTaskKind.DefendableBuilding:
-                yield return ((DefendableBuilding)task.Target).WarmupAsync(gameplayVfxWarmupCount, preloadBudgetPerFrame);
+                yield return ((DefendableBuilding)task.Target).WarmupAsync(task.Count, preloadBudgetPerFrame);
                 break;
             case WarmupTaskKind.EnemyPool:
                 yield return RuntimePrefabPool.WarmupAsync(
                     (GameObject)task.Target,
-                    enemyPoolWarmupCount,
+                    task.Count,
                     preloadBudgetPerFrame,
                     (created, total) =>
                     {
