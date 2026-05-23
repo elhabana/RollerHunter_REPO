@@ -184,17 +184,17 @@ public partial class OptionsPanelControls : MonoBehaviour
             string lowerName = label.name.ToLowerInvariant();
             string lowerText = label.text.ToLowerInvariant();
 
-            if (lowerName.Contains("brillo") || lowerText.Contains("brillo"))
+            if (lowerName.Contains("brillo") || lowerText.Contains("brillo") || lowerText.Contains("sensibilidad"))
             {
-                label.text = "Sensibilidad";
+                label.text = "Sensitivity";
             }
             else if (lowerName.Contains("volumen") || lowerText.Contains("volumen") || lowerText.Contains("volume"))
             {
-                label.text = "Volumen";
+                label.text = "Volume";
             }
-            else if (lowerName.Contains("pantalla") || lowerText.Contains("fullscreen") || lowerText.Contains("full screen"))
+            else if (lowerName.Contains("pantalla") || lowerText.Contains("pantalla") || lowerText.Contains("fullscreen") || lowerText.Contains("full screen"))
             {
-                label.text = "Pantalla completa";
+                label.text = "Full Screen";
             }
         }
     }

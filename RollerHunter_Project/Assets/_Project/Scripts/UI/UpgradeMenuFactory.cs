@@ -36,7 +36,7 @@ internal static class UpgradeMenuFactory
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = true;
 
-        TextMeshProUGUI title = CreateText("Title", panel.transform, "MEJORA", 42f, TextAlignmentOptions.Center);
+        TextMeshProUGUI title = CreateText("Title", panel.transform, "UPGRADE", 42f, TextAlignmentOptions.Center);
         LayoutElement titleLayout = title.gameObject.AddComponent<LayoutElement>();
         titleLayout.preferredHeight = 70f;
 

@@ -114,9 +114,9 @@ public class LogicaBrillo : MonoBehaviour
         {
             TMP_Text label = labels[i];
 
-            if (label != null && label.name.Contains("Brillo"))
+            if (label != null && (label.name.Contains("Brillo") || label.text.Contains("Sensibilidad")))
             {
-                label.text = "Sensibilidad";
+                label.text = "Sensitivity";
                 return;
             }
         }
