@@ -1,4 +1,5 @@
 using System.Collections;
+using TMPro;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -19,6 +20,7 @@ public partial class UILoading
     private RawImage comicImage;
     private CanvasGroup comicCanvasGroup;
     private Canvas comicOverlayCanvas;
+    private TMP_Text comicSkipPrompt;
     private VideoPlayer comicVideoPlayer;
     private AudioSource comicAudioSource;
     private RenderTexture comicRenderTexture;
@@ -231,6 +233,7 @@ public partial class UILoading
         comicAudioSource.playOnAwake = false;
         comicAudioSource.loop = false;
         comicAudioSource.spatialBlend = 0f;
+        EnsureComicSkipPrompt();
         HideComicVisualOnly();
         return true;
     }
@@ -497,6 +500,14 @@ public partial class UILoading
                 comicCanvasGroup.interactable = false;
                 comicCanvasGroup.blocksRaycasts = false;
             }
+
+            EnsureComicSkipPrompt();
+
+            if (comicSkipPrompt != null)
+            {
+                comicSkipPrompt.gameObject.SetActive(true);
+                comicSkipPrompt.transform.SetAsLastSibling();
+            }
         }
     }
 
@@ -556,6 +567,50 @@ public partial class UILoading
             comicCanvasGroup.interactable = false;
             comicCanvasGroup.blocksRaycasts = false;
         }
+
+        if (comicSkipPrompt != null)
+        {
+            comicSkipPrompt.gameObject.SetActive(false);
+        }
+    }
+
+    private void EnsureComicSkipPrompt()
+    {
+        if (comicImage == null)
+            return;
+
+        if (comicSkipPrompt == null)
+        {
+            Transform existingPrompt = FindDirectChildByName(comicImage.transform, "ComicSkipPrompt");
+
+            if (existingPrompt != null)
+            {
+                comicSkipPrompt = existingPrompt.GetComponent<TMP_Text>();
+            }
+        }
+
+        if (comicSkipPrompt == null)
+        {
+            GameObject promptObject = new GameObject("ComicSkipPrompt", typeof(RectTransform), typeof(TextMeshProUGUI));
+            promptObject.transform.SetParent(comicImage.transform, false);
+            comicSkipPrompt = promptObject.GetComponent<TextMeshProUGUI>();
+        }
+
+        RectTransform promptRect = comicSkipPrompt.rectTransform;
+        promptRect.anchorMin = new Vector2(1f, 0f);
+        promptRect.anchorMax = new Vector2(1f, 0f);
+        promptRect.pivot = new Vector2(1f, 0f);
+        promptRect.sizeDelta = new Vector2(360f, 40f);
+        promptRect.anchoredPosition = new Vector2(-26f, 22f);
+
+        comicSkipPrompt.text = "hold space to skip";
+        comicSkipPrompt.alignment = TextAlignmentOptions.BottomRight;
+        comicSkipPrompt.fontSize = 16f;
+        comicSkipPrompt.enableAutoSizing = false;
+        comicSkipPrompt.raycastTarget = false;
+        comicSkipPrompt.color = new Color(1f, 0.96f, 0.78f, 0.72f);
+        ApplyLoadingFont(comicSkipPrompt);
+        comicSkipPrompt.gameObject.SetActive(false);
     }
 
     private void SyncComicVolume()

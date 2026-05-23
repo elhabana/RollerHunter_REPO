@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using TMPro;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 using UnityEngine;
 using UnityEngine.Video;
 using UnityEngine.UI;
@@ -11,12 +14,15 @@ public partial class UILoading : MonoBehaviour
     private const int LoadingCanvasSortingOrder = 32760;
     private const int ComicCanvasSortingOrder = 32767;
     private const string LoadingMessageText = "Loading";
+    private const string LoadingFontAssetName = "Fifties Movies SDF 1";
+    private const string LoadingFontAssetPath = "Assets/_Project/Art/Fonts/Fifties Movies SDF 1.asset";
 
     [Header("References")]
     [SerializeField] private GameObject panelRoot;
     [SerializeField] private TMP_Text loadingText;
     [SerializeField] private Slider progressSlider;
     [SerializeField] private CanvasGroup raycastBlocker;
+    [SerializeField] private TMP_FontAsset loadingFont;
 
     [Header("Content")]
     [SerializeField] private string message = LoadingMessageText;
@@ -51,6 +57,7 @@ public partial class UILoading : MonoBehaviour
     private bool hasStoredCursorState;
     private bool previousCursorVisible;
     private CursorLockMode previousCursorLockMode;
+    private static TMP_FontAsset cachedLoadingFont;
     private readonly List<HiddenSiblingState> hiddenSiblingStates = new List<HiddenSiblingState>();
 
     private struct HiddenSiblingState
@@ -221,8 +228,56 @@ public partial class UILoading : MonoBehaviour
     {
         if (loadingText != null)
         {
+            ApplyLoadingFont(loadingText);
             loadingText.text = LoadingMessageText;
         }
+    }
+
+    private void ApplyLoadingFont(TMP_Text targetText)
+    {
+        if (targetText == null)
+            return;
+
+        TMP_FontAsset resolvedFont = ResolveLoadingFont();
+
+        if (resolvedFont != null)
+        {
+            targetText.font = resolvedFont;
+        }
+    }
+
+    private TMP_FontAsset ResolveLoadingFont()
+    {
+        if (loadingFont != null)
+            return loadingFont;
+
+        loadingFont = ResolveLoadingFontAsset();
+        return loadingFont;
+    }
+
+    private static TMP_FontAsset ResolveLoadingFontAsset()
+    {
+        if (cachedLoadingFont != null)
+            return cachedLoadingFont;
+
+        TMP_FontAsset[] loadedFonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+
+        for (int i = 0; i < loadedFonts.Length; i++)
+        {
+            TMP_FontAsset fontAsset = loadedFonts[i];
+
+            if (fontAsset != null && fontAsset.name == LoadingFontAssetName)
+            {
+                cachedLoadingFont = fontAsset;
+                return cachedLoadingFont;
+            }
+        }
+
+#if UNITY_EDITOR
+        cachedLoadingFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(LoadingFontAssetPath);
+#endif
+
+        return cachedLoadingFont;
     }
 
     private void EnsureLoadingHierarchyIsActive()

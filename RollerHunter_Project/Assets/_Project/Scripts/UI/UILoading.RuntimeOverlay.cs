@@ -75,6 +75,13 @@ public partial class UILoading
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;
         text.fontSize = 42f;
+        TMP_FontAsset loadingFont = ResolveLoadingFontAsset();
+
+        if (loadingFont != null)
+        {
+            text.font = loadingFont;
+        }
+
         text.text = LoadingMessageText;
         return text;
     }

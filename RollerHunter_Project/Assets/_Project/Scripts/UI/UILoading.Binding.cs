@@ -26,6 +26,8 @@ public partial class UILoading
             loadingText = panelRoot.GetComponentInChildren<TMP_Text>(true);
         }
 
+        ApplyLoadingFont(loadingText);
+
         if (progressSlider == null && panelRoot != null)
         {
             progressSlider = panelRoot.GetComponentInChildren<Slider>(true);
