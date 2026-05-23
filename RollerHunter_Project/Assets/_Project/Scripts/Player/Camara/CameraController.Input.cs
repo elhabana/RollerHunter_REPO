@@ -23,6 +23,11 @@ public partial class CameraController
         Cursor.visible = false;
     }
 
+    public void CaptureMouseForGameplay()
+    {
+        CaptureMouse();
+    }
+
     private void ReleaseMouseCapture()
     {
         isMouseCaptured = false;

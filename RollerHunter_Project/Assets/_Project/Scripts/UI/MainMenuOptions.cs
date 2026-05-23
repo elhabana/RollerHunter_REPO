@@ -99,6 +99,11 @@ public partial class MainMenuOptions : MonoBehaviour
     {
         ResolveMissingReferences();
 
+        if (ShouldPauseGameplay)
+        {
+            RestoreGameplayState();
+        }
+
         if (optionsMenu != null)
         {
             optionsMenu.SetActive(false);
@@ -107,11 +112,6 @@ public partial class MainMenuOptions : MonoBehaviour
         if (mainMenu != null)
         {
             mainMenu.SetActive(true);
-        }
-
-        if (ShouldPauseGameplay)
-        {
-            RestoreGameplayState();
         }
 
         SyncGameplayOptionsState(false);
@@ -158,6 +158,25 @@ public partial class MainMenuOptions : MonoBehaviour
             return;
 
         Time.timeScale = previousTimeScale;
+
+        if (IsGameplayScene())
+        {
+            CameraController cameraController = GameplayReferenceCache.GetCameraController();
+
+            if (cameraController != null)
+            {
+                cameraController.CaptureMouseForGameplay();
+            }
+            else
+            {
+                Cursor.visible = false;
+                Cursor.lockState = CursorLockMode.Locked;
+            }
+
+            hasStoredGameplayState = false;
+            return;
+        }
+
         Cursor.visible = previousCursorVisible;
         Cursor.lockState = previousCursorLockMode;
         hasStoredGameplayState = false;
