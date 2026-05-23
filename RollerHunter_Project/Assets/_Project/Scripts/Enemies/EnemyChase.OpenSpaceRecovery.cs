@@ -20,7 +20,7 @@ public partial class EnemyChase
                 return lastRequestedDestination;
         }
 
-        nextOpenSpaceResolveTime = Time.time + openSpaceRepathInterval;
+        nextOpenSpaceResolveTime = Time.time + openSpaceRepathInterval + ResolveSmallNavigationJitter();
 
         if (!NavMesh.SamplePosition(destination, out NavMeshHit baseHit, openSpaceSearchRadius, GetAreaMask()))
             return destination;

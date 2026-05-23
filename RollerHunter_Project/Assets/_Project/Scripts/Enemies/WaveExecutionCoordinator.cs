@@ -187,6 +187,8 @@ public sealed class WaveExecutionCoordinator
                 {
                     yield return new WaitForSeconds(revealDelay);
                 }
+
+                yield return null;
             }
 
             GameObject enemyPrefab = wave.SelectEnemyPrefabForSpawn();
@@ -216,6 +218,8 @@ public sealed class WaveExecutionCoordinator
                 enemyChase.SetTargetBuilding(spawnTargetBuilding);
                 onEnemyChaseSpawned?.Invoke(enemyChase);
             }
+
+            yield return null;
 
             onEnemySpawned?.Invoke(new WaveSpawner.EnemySpawnData
             {

@@ -491,7 +491,7 @@ public partial class WaveSpawner : MonoBehaviour
             return;
 
         int aliveEnemyCount = PruneDeadEnemyReferencesAndGetAliveCount();
-        int poolAvailableCount = RuntimePrefabPool.GetAvailableCount(enemyPrefab);
+        int poolAvailableCount = GetWavePoolAvailableCount(wave);
         long allocatedMemoryMb = Profiler.GetTotalAllocatedMemoryLong() / (1024L * 1024L);
         int waveEnemyCount = wave != null ? wave.enemyCount : 0;
 
@@ -504,8 +504,28 @@ public partial class WaveSpawner : MonoBehaviour
             " | allocatedMemoryMB=" + allocatedMemoryMb +
             " | maxAlive=" + maxAliveEnemies +
             " | maxConcurrentWaveEnemies=" + maxConcurrentWaveEnemies +
+            " | enemyPoolWarmup=" + enemyPoolWarmupCount +
             " | maxWaveEnemies=" + maxEnemiesPerWave +
             " | minSpawnInterval=" + minSpawnInterval.ToString("0.00"));
+    }
+
+    private int GetWavePoolAvailableCount(Wave wave)
+    {
+        if (wave != null && wave.enemyVariants != null && wave.enemyVariants.Length > 0)
+        {
+            int totalAvailable = 0;
+
+            for (int i = 0; i < wave.enemyVariants.Length; i++)
+            {
+                GameObject variantPrefab = wave.enemyVariants[i] != null ? wave.enemyVariants[i].prefab : null;
+                totalAvailable += RuntimePrefabPool.GetAvailableCount(variantPrefab);
+            }
+
+            return totalAvailable;
+        }
+
+        GameObject fallbackPrefab = wave != null && wave.enemyPrefab != null ? wave.enemyPrefab : enemyPrefab;
+        return RuntimePrefabPool.GetAvailableCount(fallbackPrefab);
     }
 
 }

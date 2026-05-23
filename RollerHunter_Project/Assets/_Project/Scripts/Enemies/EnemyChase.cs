@@ -22,6 +22,7 @@ public partial class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
 
     [Header("Chase")]
     [SerializeField] private float updateRate = 0.05f;
+    [SerializeField] private float initialRepathJitter = 0.15f;
     [SerializeField] private float stopDistance = 1.5f;
     [SerializeField] private float navMeshRecoveryRadius = 1.5f;
     [SerializeField] private float fallbackTargetRefreshInterval = 0.5f;

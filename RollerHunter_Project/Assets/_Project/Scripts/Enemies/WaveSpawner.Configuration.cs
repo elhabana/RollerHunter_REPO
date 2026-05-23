@@ -24,7 +24,7 @@ public partial class WaveSpawner
         gameplayVfxWarmupCount = Mathf.Max(0, gameplayVfxWarmupCount);
         preloadBudgetPerFrame = Mathf.Max(1, preloadBudgetPerFrame);
 
-        int recommendedEnemyPoolSize = Mathf.Min(maxAliveEnemies, maxEnemiesPerWave);
+        int recommendedEnemyPoolSize = Mathf.Min(maxAliveEnemies, maxConcurrentWaveEnemies + preloadBudgetPerFrame);
         enemyPoolWarmupCount = Mathf.Max(enemyPoolWarmupCount, recommendedEnemyPoolSize);
     }
 

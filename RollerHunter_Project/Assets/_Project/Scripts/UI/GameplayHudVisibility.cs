@@ -31,6 +31,7 @@ public partial class GameplayHudVisibility : MonoBehaviour
     private readonly List<TargetState> targets = new List<TargetState>();
     private bool targetsResolved;
     private bool isShowing = true;
+    private bool wasLoadingVisible;
 
     private struct TargetState
     {
@@ -49,12 +50,26 @@ public partial class GameplayHudVisibility : MonoBehaviour
     private void Awake()
     {
         RefreshTargets();
-        ApplyVisibility(!UILoading.IsAnyVisible);
+        wasLoadingVisible = UILoading.IsAnyVisible;
+
+        if (wasLoadingVisible)
+        {
+            HideGameplayIntroIconsForLoading();
+        }
+
+        ApplyVisibility(!wasLoadingVisible);
     }
 
     private void Update()
     {
-        if (!UILoading.IsAnyVisible)
+        bool isLoadingVisible = UILoading.IsAnyVisible;
+
+        if (isLoadingVisible == wasLoadingVisible)
+            return;
+
+        wasLoadingVisible = isLoadingVisible;
+
+        if (!isLoadingVisible)
             return;
 
         HideGameplayIntroIconsForLoading();

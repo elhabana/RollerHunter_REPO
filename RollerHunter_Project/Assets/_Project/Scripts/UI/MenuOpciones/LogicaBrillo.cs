@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.EventSystems;
 
 public class LogicaBrillo : MonoBehaviour
 {
@@ -38,8 +39,27 @@ public class LogicaBrillo : MonoBehaviour
 
     public void ChangeSlider(float valor)
     {
+        if (!IsChangeFromAssignedSlider())
+            return;
+
         sliderValue = valor;
         SaveAndApplyValue(sliderValue);
+    }
+
+    private bool IsChangeFromAssignedSlider()
+    {
+        if (slider == null || EventSystem.current == null)
+            return true;
+
+        GameObject selectedObject = EventSystem.current.currentSelectedGameObject;
+
+        if (selectedObject == null)
+            return true;
+
+        Slider selectedSlider = selectedObject.GetComponent<Slider>() ??
+            selectedObject.GetComponentInParent<Slider>();
+
+        return selectedSlider == null || selectedSlider == slider;
     }
 
     private void ResolveReferences()

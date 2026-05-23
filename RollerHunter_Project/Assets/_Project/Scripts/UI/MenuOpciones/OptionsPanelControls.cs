@@ -23,6 +23,7 @@ public partial class OptionsPanelControls : MonoBehaviour
     private CanvasGroup optionsCanvasGroup;
     private Image[] muteImages;
     private LogicaVolumen[] volumeLogics;
+    private LogicaBrillo[] sensitivityLogics;
 
     public void Initialize(MainMenuOptions owner)
     {

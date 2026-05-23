@@ -8,8 +8,8 @@ public partial class EnemyChase
     {
         targetBuilding = building != null && !building.IsDestroyed ? building : null;
         isReturningToSpawn = false;
-        nextUpdateTime = 0f;
         ResetDestinationState();
+        StaggerNextNavigationChecks();
     }
 
     public void ForceAggroOnPlayer(PlayerHealth playerTarget, float duration)
@@ -20,8 +20,8 @@ public partial class EnemyChase
         isReturningToSpawn = false;
         forcedPlayerTarget = playerTarget;
         alertUntilTime = Mathf.Max(alertUntilTime, Time.time + Mathf.Max(0f, duration));
-        nextUpdateTime = 0f;
         ResetDestinationState();
+        StaggerNextNavigationChecks();
     }
 
     public DefendableBuilding GetTargetBuilding()
@@ -136,7 +136,6 @@ public partial class EnemyChase
 
         activeTargetKind = targetKind;
         activeTargetTransform = target;
-        nextUpdateTime = 0f;
         ResetDestinationState();
         return targetKind != ChaseTargetKind.None && target != null;
     }

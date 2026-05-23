@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 public class LogicaVolumen : MonoBehaviour
 {
@@ -53,10 +54,29 @@ public class LogicaVolumen : MonoBehaviour
 
     public void ChangeSlider(float valor)
     {
+        if (!IsChangeFromAssignedSlider())
+            return;
+
         sliderValue = Mathf.Clamp01(valor);
         PlayerPrefs.SetFloat(VolumePrefsKey, sliderValue);
         AudioListener.volume = sliderValue;
         RevisarSiEstoyMute();
+    }
+
+    private bool IsChangeFromAssignedSlider()
+    {
+        if (slider == null || EventSystem.current == null)
+            return true;
+
+        GameObject selectedObject = EventSystem.current.currentSelectedGameObject;
+
+        if (selectedObject == null)
+            return true;
+
+        Slider selectedSlider = selectedObject.GetComponent<Slider>() ??
+            selectedObject.GetComponentInParent<Slider>();
+
+        return selectedSlider == null || selectedSlider == slider;
     }
 
     public void RevisarSiEstoyMute()

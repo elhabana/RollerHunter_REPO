@@ -48,6 +48,7 @@ public partial class EnemyChase
     {
         EnsureRuntimeReferences();
         ResetRuntimeState();
+        StaggerNextNavigationChecks();
 
         if (agent != null)
         {
@@ -174,11 +175,11 @@ public partial class EnemyChase
 
     private void ResetRuntimeState()
     {
-        nextUpdateTime = 0f;
-        nextFallbackTargetResolveTime = 0f;
+        nextUpdateTime = Time.time + ResolveInitialRepathJitter();
+        nextFallbackTargetResolveTime = nextUpdateTime;
         retreatUntilTime = 0f;
         alertUntilTime = 0f;
-        nextOpenSpaceResolveTime = 0f;
+        nextOpenSpaceResolveTime = nextUpdateTime;
         retreatDestination = Vector3.zero;
         lastRequestedDestination = Vector3.zero;
         lastRawDestination = Vector3.zero;
@@ -187,8 +188,8 @@ public partial class EnemyChase
         spawnReturnPoint = null;
         spawnReturnFeedback = null;
         stuckElapsedTime = 0f;
-        nextStuckCheckTime = 0f;
-        nextStuckRepathTime = 0f;
+        nextStuckCheckTime = nextUpdateTime;
+        nextStuckRepathTime = nextUpdateTime;
         hasRequestedDestination = false;
         hasResolvedOpenSpaceDestination = false;
         isReturningToSpawn = false;
@@ -203,6 +204,7 @@ public partial class EnemyChase
             return;
 
         updateRate = enemyConfig.updateRate;
+        initialRepathJitter = Mathf.Max(initialRepathJitter, enemyConfig.updateRate * 3f);
         stopDistance = enemyConfig.stopDistance;
         navMeshRecoveryRadius = enemyConfig.navMeshRecoveryRadius;
         rotationSpeed = enemyConfig.rotationSpeed;
@@ -221,6 +223,7 @@ public partial class EnemyChase
     private void NormalizeOpenSpaceSettings()
     {
         updateRate = Mathf.Max(0.01f, updateRate);
+        initialRepathJitter = Mathf.Max(0f, initialRepathJitter);
         stopDistance = Mathf.Max(0f, stopDistance);
         navMeshRecoveryRadius = Mathf.Max(0.1f, navMeshRecoveryRadius);
         fallbackTargetRefreshInterval = Mathf.Max(0.05f, fallbackTargetRefreshInterval);
@@ -244,5 +247,28 @@ public partial class EnemyChase
     {
         position.y = 0f;
         return position;
+    }
+
+    private float ResolveInitialRepathJitter()
+    {
+        if (initialRepathJitter <= 0f)
+            return 0f;
+
+        return Random.Range(0f, initialRepathJitter);
+    }
+
+    private void StaggerNextNavigationChecks()
+    {
+        float jitter = ResolveInitialRepathJitter();
+
+        if (jitter <= 0f)
+            return;
+
+        float staggeredTime = Time.time + jitter;
+        nextUpdateTime = Mathf.Max(nextUpdateTime, staggeredTime);
+        nextFallbackTargetResolveTime = Mathf.Max(nextFallbackTargetResolveTime, staggeredTime);
+        nextOpenSpaceResolveTime = Mathf.Max(nextOpenSpaceResolveTime, staggeredTime);
+        nextStuckCheckTime = Mathf.Max(nextStuckCheckTime, staggeredTime);
+        nextStuckRepathTime = Mathf.Max(nextStuckRepathTime, staggeredTime);
     }
 }

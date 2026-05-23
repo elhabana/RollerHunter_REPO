@@ -1,7 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public partial class GameplayHudVisibility
 {
+    private static readonly Dictionary<string, GameObject> SceneObjectCache = new Dictionary<string, GameObject>();
+
     private static void SetGameplayIntroIconsActive(bool active)
     {
         for (int i = 0; i < RequiredGameplayIconNames.Length; i++)
@@ -17,10 +20,25 @@ public partial class GameplayHudVisibility
 
     private static GameObject FindSceneObjectByExactName(string objectName)
     {
+        if (string.IsNullOrWhiteSpace(objectName))
+            return null;
+
+        if (SceneObjectCache.TryGetValue(objectName, out GameObject cachedSceneObject) &&
+            cachedSceneObject != null &&
+            cachedSceneObject.name == objectName)
+        {
+            return cachedSceneObject;
+        }
+
+        SceneObjectCache.Remove(objectName);
+
         GameObject cachedObject = GameplayReferenceCache.FindSceneObjectByName(objectName);
 
         if (cachedObject != null)
+        {
+            SceneObjectCache[objectName] = cachedObject;
             return cachedObject;
+        }
 
         Transform[] transforms = FindObjectsByType<Transform>(
             FindObjectsInactive.Include,
@@ -33,7 +51,9 @@ public partial class GameplayHudVisibility
 
             if (candidate != null && candidate.name == objectName)
             {
-                return candidate.gameObject;
+                GameObject foundObject = candidate.gameObject;
+                SceneObjectCache[objectName] = foundObject;
+                return foundObject;
             }
         }
 

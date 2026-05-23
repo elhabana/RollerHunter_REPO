@@ -25,7 +25,7 @@ public partial class EnemyChase
 
         retreatDestination = hit.position;
         retreatUntilTime = Time.time + hitRetreatDuration;
-        nextUpdateTime = 0f;
+        nextUpdateTime = Time.time;
         ClearPath();
         agent.stoppingDistance = 0f;
         RequestDestination(retreatDestination, true, true);
@@ -68,7 +68,7 @@ public partial class EnemyChase
         if (Time.time < nextUpdateTime)
             return;
 
-        nextUpdateTime = Time.time + updateRate;
+        nextUpdateTime = Time.time + ResolveNextUpdateInterval();
         RequestDestination(chaseDestination, targetChanged, shouldResolveOpenSpace);
     }
 
@@ -112,7 +112,7 @@ public partial class EnemyChase
         if (Time.time < nextUpdateTime)
             return;
 
-        nextUpdateTime = Time.time + updateRate;
+        nextUpdateTime = Time.time + ResolveNextUpdateInterval();
         RequestDestination(retreatDestination, true, true);
     }
 
@@ -138,7 +138,7 @@ public partial class EnemyChase
         if (Time.time < nextUpdateTime)
             return;
 
-        nextUpdateTime = Time.time + spawnReturnRepathInterval;
+        nextUpdateTime = Time.time + spawnReturnRepathInterval + ResolveSmallNavigationJitter();
         RequestDestination(spawnReturnDestination, false, false);
     }
 
@@ -345,5 +345,15 @@ public partial class EnemyChase
         stuckElapsedTime = 0f;
         nextStuckCheckTime = 0f;
         nextStuckRepathTime = 0f;
+    }
+
+    private float ResolveNextUpdateInterval()
+    {
+        return updateRate + ResolveSmallNavigationJitter();
+    }
+
+    private float ResolveSmallNavigationJitter()
+    {
+        return updateRate > 0f ? Random.Range(0f, updateRate * 0.35f) : 0f;
     }
 }
