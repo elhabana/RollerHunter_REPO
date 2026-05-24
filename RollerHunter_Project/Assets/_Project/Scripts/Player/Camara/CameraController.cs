@@ -163,6 +163,13 @@ public partial class CameraController : MonoBehaviour
             return;
         }
 
+        if (UpgradeManager.IsUpgradeMenuOpen)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
+
         if (!MainMenuOptions.WasEscapeHandledThisFrame &&
             Input.GetKeyDown(KeyCode.Escape) &&
             MainMenuOptions.TryOpenGameplayOptionsMenu(cameraTransform != null ? cameraTransform : transform))

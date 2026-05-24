@@ -8,6 +8,8 @@ using UnityEngine.UI;
 
 public partial class UpgradeManager : MonoBehaviour
 {
+    public static bool IsUpgradeMenuOpen { get; private set; }
+
     private enum UpgradeCategory
     {
         Damage,
@@ -69,9 +71,15 @@ public partial class UpgradeManager : MonoBehaviour
 
     private void Awake()
     {
+        IsUpgradeMenuOpen = false;
         ResolveReferences();
         EnsureMenu();
         SetUpgradeUiVisible(false);
+    }
+
+    private void OnDisable()
+    {
+        IsUpgradeMenuOpen = false;
     }
 
     public IEnumerator ShowUpgradeSelection()

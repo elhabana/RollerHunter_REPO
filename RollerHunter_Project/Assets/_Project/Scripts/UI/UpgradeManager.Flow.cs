@@ -6,6 +6,7 @@ public partial class UpgradeManager
 {
     private IEnumerator ShowUpgradeUi()
     {
+        IsUpgradeMenuOpen = true;
         previousCursorVisible = Cursor.visible;
         previousCursorLockMode = Cursor.lockState;
         Cursor.visible = true;
@@ -60,6 +61,7 @@ public partial class UpgradeManager
             Time.timeScale = previousTimeScale;
         }
 
+        IsUpgradeMenuOpen = false;
         Cursor.visible = previousCursorVisible;
         Cursor.lockState = previousCursorLockMode;
     }
