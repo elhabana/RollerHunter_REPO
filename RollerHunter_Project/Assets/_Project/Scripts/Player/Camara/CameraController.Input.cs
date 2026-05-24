@@ -4,6 +4,9 @@ public partial class CameraController
 {
     private void UpdateMouseCapture()
     {
+        if (MainMenuOptions.WasEscapeHandledThisFrame)
+            return;
+
         if (!isMouseCaptured && Input.GetMouseButtonDown(0))
         {
             CaptureMouse();

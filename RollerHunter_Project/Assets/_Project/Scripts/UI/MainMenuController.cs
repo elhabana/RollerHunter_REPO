@@ -68,6 +68,7 @@ public class MainMenuController : MonoBehaviour
         {
             Debug.LogWarning("MainMenuController could not find UILoading in the scene. Gameplay will load without showing a loading panel.", this);
 
+            CleanupPreviousGameplayRuntimeState();
             AsyncOperation fallbackOperation = SceneManager.LoadSceneAsync(gameplaySceneName, LoadSceneMode.Single);
 
             while (fallbackOperation != null && !fallbackOperation.isDone)
@@ -81,6 +82,11 @@ public class MainMenuController : MonoBehaviour
 
         loadingPanel.BeginPersistentTransition(loadingMessage);
         loadingPanel.SetProgress(0f);
+        yield return null;
+
+        CleanupPreviousGameplayRuntimeState();
+        loadingPanel.SetProgress(0.05f);
+        yield return null;
 
         AsyncOperation loadOperation = SceneManager.LoadSceneAsync(gameplaySceneName, LoadSceneMode.Single);
 
@@ -110,6 +116,11 @@ public class MainMenuController : MonoBehaviour
         }
 
         isLoadingGameplay = false;
+    }
+
+    private void CleanupPreviousGameplayRuntimeState()
+    {
+        RuntimePrefabPool.ClearAll();
     }
 
     private UILoading ResolveLoadingPanel()

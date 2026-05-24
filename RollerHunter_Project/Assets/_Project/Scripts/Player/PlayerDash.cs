@@ -40,7 +40,7 @@ public class PlayerDash : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.LeftShift) && canBoost)
+        if (Input.GetKeyDown(KeyCode.LeftShift) && CanStartBoost())
         {
             StartCoroutine(Boost());
         }
@@ -66,6 +66,12 @@ public class PlayerDash : MonoBehaviour
 
     IEnumerator Boost()
     {
+        if (rb == null)
+        {
+            canBoost = true;
+            yield break;
+        }
+
         canBoost = false;
         PlayDashFeedback();
 
@@ -79,19 +85,42 @@ public class PlayerDash : MonoBehaviour
         }
 
         float tiempo = 0f;
+        WaitForFixedUpdate waitForFixedUpdate = new WaitForFixedUpdate();
 
         while (tiempo < boostDuration)
         {
+            yield return waitForFixedUpdate;
+
+            if (rb == null)
+            {
+                canBoost = true;
+                yield break;
+            }
+
+            if (Time.timeScale <= 0f)
+                continue;
+
             rb.AddForce(direccion * boostSpeed, ForceMode.Acceleration);
 
-            tiempo += Time.deltaTime;
-
-            yield return null;
+            tiempo += Time.fixedDeltaTime;
         }
 
         yield return new WaitForSeconds(boostCooldown);
 
         canBoost = true;
+    }
+
+    private bool CanStartBoost()
+    {
+        if (!canBoost || Time.timeScale <= 0f)
+            return false;
+
+        if (rb == null)
+        {
+            rb = GetComponent<Rigidbody>();
+        }
+
+        return rb != null;
     }
 
     private void PlayDashFeedback()

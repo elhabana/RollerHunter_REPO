@@ -34,7 +34,25 @@ public partial class GameOverMenuController
             return;
         }
 
+        CleanupGameplayBeforeSceneLoad();
         SceneManager.LoadScene(sceneName);
+    }
+
+    private void CleanupGameplayBeforeSceneLoad()
+    {
+        WaveSpawner[] waveSpawners = FindObjectsByType<WaveSpawner>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        for (int i = 0; i < waveSpawners.Length; i++)
+        {
+            if (waveSpawners[i] != null)
+            {
+                waveSpawners[i].AbortGameplayAndClearEnemies();
+            }
+        }
+
+        RuntimePrefabPool.ClearAll();
     }
 
     private IEnumerator LoadGameplaySceneAsync(string sceneName)
