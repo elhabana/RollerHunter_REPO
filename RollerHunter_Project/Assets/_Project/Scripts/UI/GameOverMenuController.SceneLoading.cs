@@ -23,6 +23,7 @@ public partial class GameOverMenuController
         }
 
         Time.timeScale = 1f;
+        IsGameOverVisible = false;
 
         if (isGameplayScene)
         {

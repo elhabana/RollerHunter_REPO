@@ -7,6 +7,8 @@ public partial class GameOverMenuController : MonoBehaviour
     private const string DefaultGameplayCameraName = "MainCamera";
     private const string DefaultDeadCameraName = "DeadCam";
 
+    public static bool IsGameOverVisible { get; private set; }
+
     [Header("References")]
     [SerializeField] private PlayerHealth playerHealth;
     [SerializeField] private PlayerDeathCameraSwitch playerDeathCameraSwitch;

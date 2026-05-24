@@ -118,7 +118,7 @@ public partial class CameraController : MonoBehaviour
         }
         else
         {
-            ReleaseMouseCapture();
+            CaptureMouse();
         }
     }
 
@@ -147,6 +147,13 @@ public partial class CameraController : MonoBehaviour
         {
             captureMouseWhenLoadingFinishes = false;
             CaptureMouse();
+        }
+
+        if (GameOverMenuController.IsGameOverVisible)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
         }
 
         if (MainMenuOptions.IsGameplayOptionsOpen)

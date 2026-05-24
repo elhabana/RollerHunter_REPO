@@ -7,15 +7,9 @@ public partial class CameraController
         if (MainMenuOptions.WasEscapeHandledThisFrame)
             return;
 
-        if (!isMouseCaptured && Input.GetMouseButtonDown(0))
+        if (!isMouseCaptured || Cursor.lockState != CursorLockMode.Locked || Cursor.visible)
         {
             CaptureMouse();
-            return;
-        }
-
-        if (isMouseCaptured && Input.GetKeyDown(KeyCode.Escape))
-        {
-            ReleaseMouseCapture();
         }
     }
 
@@ -29,13 +23,6 @@ public partial class CameraController
     public void CaptureMouseForGameplay()
     {
         CaptureMouse();
-    }
-
-    private void ReleaseMouseCapture()
-    {
-        isMouseCaptured = false;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
     }
 
     private void HideMouse()

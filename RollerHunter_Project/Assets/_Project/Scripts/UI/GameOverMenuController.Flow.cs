@@ -4,6 +4,7 @@ public partial class GameOverMenuController
 {
     private void Awake()
     {
+        IsGameOverVisible = false;
         ResolvePlayerReferences();
         EnsureDeathCameraSwitchReference();
 
@@ -59,6 +60,7 @@ public partial class GameOverMenuController
             return;
 
         hasShownGameOver = true;
+        IsGameOverVisible = true;
         ResolvePlayerReferences();
         SaveFinalScore();
         HideGameplayScoreText();
