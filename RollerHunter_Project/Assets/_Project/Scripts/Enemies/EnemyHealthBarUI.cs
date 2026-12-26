@@ -1,36 +1,55 @@
 using UnityEngine;
-using UnityEngine.UI;
 
-public class EnemyHealthBarUI : MonoBehaviour
+public class EnemyHealthBarUI : MonoBehaviour, IPooledObjectLifecycle
 {
+    private static readonly int BaseColorShaderProperty = Shader.PropertyToID("_BaseColor");
+    private static readonly int ColorShaderProperty = Shader.PropertyToID("_Color");
+
     [Header("References")]
     [SerializeField] private EnemyHealth enemyHealth;
+    [SerializeField] private Transform barRoot;
+    [SerializeField] private Transform fillTransform;
+    [SerializeField] private Renderer fillRenderer;
+    [SerializeField] private CameraController targetCameraController;
+    [SerializeField] private Camera targetCamera;
 
-    [Header("Layout")]
-    [SerializeField] private Vector3 worldOffset = new Vector3(0f, 2f, 0f);
-    [SerializeField] private Vector2 barSize = new Vector2(1.4f, 0.18f);
+    [Header("Behavior")]
     [SerializeField] private float hideDelay = 1.4f;
 
     [Header("Colors")]
-    [SerializeField] private Color backgroundColor = new Color(0f, 0f, 0f, 0.75f);
     [SerializeField] private Color highHealthColor = Color.green;
     [SerializeField] private Color mediumHealthColor = Color.yellow;
     [SerializeField] private Color lowHealthColor = Color.red;
 
-    private Transform barRoot;
-    private Image fillImage;
-    private RectTransform fillRect;
+    private Vector3 initialFillScale;
+    private Vector3 initialFillLocalPosition;
     private float visibleUntilTime;
-    private Camera targetCamera;
+    private bool hasTakenDamage;
+    private bool isBarVisible;
+    private MaterialPropertyBlock fillPropertyBlock;
+    private float nextCameraRefreshTime;
 
     private void Awake()
     {
         if (enemyHealth == null)
         {
-            enemyHealth = GetComponent<EnemyHealth>();
+            enemyHealth = GetComponent<EnemyHealth>() ??
+                GetComponentInParent<EnemyHealth>() ??
+                GetComponentInChildren<EnemyHealth>(true);
         }
 
-        BuildRuntimeBar();
+        if (fillTransform != null)
+        {
+            initialFillScale = fillTransform.localScale;
+            initialFillLocalPosition = fillTransform.localPosition;
+        }
+
+        if (fillRenderer != null)
+        {
+            fillPropertyBlock = new MaterialPropertyBlock();
+        }
+
+        ApplyColors();
         SetBarVisible(false);
     }
 
@@ -49,6 +68,8 @@ public class EnemyHealthBarUI : MonoBehaviour
         {
             UpdateHealthBar(enemyHealth.CurrentHealth, enemyHealth.MaxHealth);
         }
+
+        SetBarVisible(false);
     }
 
     private void LateUpdate()
@@ -56,13 +77,14 @@ public class EnemyHealthBarUI : MonoBehaviour
         if (barRoot == null)
             return;
 
-        barRoot.position = transform.position + worldOffset;
+        if (!isBarVisible)
+            return;
 
         RefreshTargetCamera();
 
         if (targetCamera != null)
         {
-            barRoot.rotation = Quaternion.LookRotation(barRoot.position - targetCamera.transform.position);
+            barRoot.forward = targetCamera.transform.forward;
         }
 
         if (barRoot.gameObject.activeSelf &&
@@ -83,75 +105,57 @@ public class EnemyHealthBarUI : MonoBehaviour
         enemyHealth.OnDamaged -= ShowBar;
     }
 
-    private void BuildRuntimeBar()
+    public void OnSpawnedFromPool()
     {
-        GameObject rootObject = new GameObject("RuntimeEnemyHealthBar");
-        rootObject.layer = gameObject.layer;
-        rootObject.transform.SetParent(transform, false);
-        rootObject.transform.localPosition = worldOffset;
-        barRoot = rootObject.transform;
+        visibleUntilTime = 0f;
+        hasTakenDamage = false;
+        nextCameraRefreshTime = 0f;
 
-        Canvas canvas = rootObject.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.WorldSpace;
-        canvas.overrideSorting = true;
-        canvas.sortingOrder = 50;
+        if (enemyHealth != null)
+        {
+            UpdateHealthBar(enemyHealth.CurrentHealth, enemyHealth.MaxHealth);
+        }
 
-        CanvasScaler scaler = rootObject.AddComponent<CanvasScaler>();
-        scaler.dynamicPixelsPerUnit = 10f;
+        SetBarVisible(false);
+    }
 
-        rootObject.AddComponent<GraphicRaycaster>();
-
-        RectTransform rootRect = rootObject.GetComponent<RectTransform>();
-        rootRect.sizeDelta = barSize;
-
-        GameObject backgroundObject = new GameObject("Background");
-        backgroundObject.transform.SetParent(rootObject.transform, false);
-        Image backgroundImage = backgroundObject.AddComponent<Image>();
-        backgroundImage.color = backgroundColor;
-
-        RectTransform backgroundRect = backgroundObject.GetComponent<RectTransform>();
-        backgroundRect.anchorMin = Vector2.zero;
-        backgroundRect.anchorMax = Vector2.one;
-        backgroundRect.offsetMin = Vector2.zero;
-        backgroundRect.offsetMax = Vector2.zero;
-
-        GameObject fillObject = new GameObject("Fill");
-        fillObject.transform.SetParent(backgroundObject.transform, false);
-        fillImage = fillObject.AddComponent<Image>();
-        fillImage.color = highHealthColor;
-        fillRect = fillObject.GetComponent<RectTransform>();
-        fillRect.anchorMin = Vector2.zero;
-        fillRect.anchorMax = new Vector2(1f, 1f);
-        fillRect.pivot = new Vector2(0f, 0.5f);
-        fillRect.offsetMin = new Vector2(0.03f, 0.03f);
-        fillRect.offsetMax = new Vector2(-0.03f, -0.03f);
+    public void OnReleasedToPool()
+    {
+        visibleUntilTime = 0f;
+        hasTakenDamage = false;
+        SetBarVisible(false);
     }
 
     private void UpdateHealthBar(float currentHealth, float maxHealth)
     {
-        if (fillImage == null || fillRect == null || maxHealth <= 0f)
+        if (fillTransform == null || maxHealth <= 0f)
             return;
 
-        float healthPercent = Mathf.Clamp01(currentHealth / maxHealth);
-        fillRect.anchorMax = new Vector2(healthPercent, 1f);
+        hasTakenDamage = currentHealth < maxHealth;
 
-        if (healthPercent > 0.5f)
+        float healthPercent = Mathf.Clamp01(currentHealth / maxHealth);
+        float fillWidth = Mathf.Max(initialFillScale.x * healthPercent, 0.001f);
+        float leftEdgeX = initialFillLocalPosition.x - (initialFillScale.x * 0.5f);
+
+        Vector3 newScale = initialFillScale;
+        newScale.x = fillWidth;
+        fillTransform.localScale = newScale;
+
+        Vector3 newLocalPosition = initialFillLocalPosition;
+        newLocalPosition.x = leftEdgeX + (fillWidth * 0.5f);
+        fillTransform.localPosition = newLocalPosition;
+
+        ApplyFillColor(healthPercent);
+
+        if (!hasTakenDamage)
         {
-            fillImage.color = highHealthColor;
-        }
-        else if (healthPercent > 0.2f)
-        {
-            fillImage.color = mediumHealthColor;
-        }
-        else
-        {
-            fillImage.color = lowHealthColor;
+            SetBarVisible(false);
         }
     }
 
     private void ShowBar()
     {
-        if (enemyHealth == null || enemyHealth.IsDead)
+        if (enemyHealth == null || enemyHealth.IsDead || !hasTakenDamage)
             return;
 
         visibleUntilTime = Time.time + hideDelay;
@@ -163,7 +167,29 @@ public class EnemyHealthBarUI : MonoBehaviour
         if (barRoot == null)
             return;
 
+        isBarVisible = isVisible;
         barRoot.gameObject.SetActive(isVisible);
+    }
+
+    private void ApplyColors()
+    {
+        ApplyColor(highHealthColor);
+    }
+
+    private void ApplyFillColor(float healthPercent)
+    {
+        if (healthPercent > 0.5f)
+        {
+            ApplyColor(highHealthColor);
+        }
+        else if (healthPercent > 0.2f)
+        {
+            ApplyColor(mediumHealthColor);
+        }
+        else
+        {
+            ApplyColor(lowHealthColor);
+        }
     }
 
     private void RefreshTargetCamera()
@@ -171,11 +197,21 @@ public class EnemyHealthBarUI : MonoBehaviour
         if (targetCamera != null && targetCamera.isActiveAndEnabled)
             return;
 
-        CameraController playerCameraController = FindFirstObjectByType<CameraController>();
+        if (Time.unscaledTime < nextCameraRefreshTime)
+            return;
 
-        if (playerCameraController != null)
+        nextCameraRefreshTime = Time.unscaledTime + 0.5f;
+
+        if (targetCameraController == null)
         {
-            Camera playerCamera = playerCameraController.GetComponentInChildren<Camera>(true);
+            targetCameraController = GetComponent<CameraController>() ??
+                GetComponentInParent<CameraController>() ??
+                GameplayReferenceCache.GetCameraController();
+        }
+
+        if (targetCameraController != null)
+        {
+            Camera playerCamera = targetCameraController.GetComponentInChildren<Camera>(true);
 
             if (playerCamera != null && playerCamera.isActiveAndEnabled)
             {
@@ -184,20 +220,26 @@ public class EnemyHealthBarUI : MonoBehaviour
             }
         }
 
-        targetCamera = Camera.main;
+        Camera cachedCamera = GameplayReferenceCache.GetActiveCamera();
+        if (cachedCamera != null && cachedCamera.isActiveAndEnabled)
+        {
+            targetCamera = cachedCamera;
+        }
+    }
 
-        if (targetCamera != null)
+    private void ApplyColor(Color color)
+    {
+        if (fillRenderer == null)
             return;
 
-        Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-
-        for (int i = 0; i < cameras.Length; i++)
+        if (fillPropertyBlock == null)
         {
-            if (cameras[i] != null && cameras[i].isActiveAndEnabled)
-            {
-                targetCamera = cameras[i];
-                return;
-            }
+            fillPropertyBlock = new MaterialPropertyBlock();
         }
+
+        fillRenderer.GetPropertyBlock(fillPropertyBlock);
+        fillPropertyBlock.SetColor(BaseColorShaderProperty, color);
+        fillPropertyBlock.SetColor(ColorShaderProperty, color);
+        fillRenderer.SetPropertyBlock(fillPropertyBlock);
     }
 }

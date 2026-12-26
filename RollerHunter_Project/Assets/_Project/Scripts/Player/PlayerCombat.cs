@@ -1,7 +1,5 @@
 using UnityEngine;
 
-using UnityEngine.UI;
-
 public class PlayerCombat : MonoBehaviour
 {
     [Header("References")]
@@ -12,6 +10,9 @@ public class PlayerCombat : MonoBehaviour
 
     private WeaponShooter currentWeapon;
     private Camera currentCamera;
+    private bool ignoreFirstLeftClick = true;
+    private bool hasWarnedMissingReferences;
+    private bool? lastAutoAimCrosshairState;
 
     private void Awake()
     {
@@ -21,6 +22,12 @@ public class PlayerCombat : MonoBehaviour
 
     private void Update()
     {
+        if (IsLoadingScreenVisible())
+        {
+            HideCrosshairsForLoading();
+            return;
+        }
+
         HandleCombatInput();
         UpdateCrosshairState();
     }
@@ -34,7 +41,7 @@ public class PlayerCombat : MonoBehaviour
 
         if (currentWeapon != null)
         {
-            currentCamera = currentWeapon.PlayerCamera != null ? currentWeapon.PlayerCamera : Camera.main;
+            currentCamera = currentWeapon.PlayerCamera != null ? currentWeapon.PlayerCamera : GameplayReferenceCache.GetActiveCamera();
         }
     }
 
@@ -42,18 +49,20 @@ public class PlayerCombat : MonoBehaviour
     {
         if (crosshairCanvasRoot == null)
         {
-            crosshairCanvasRoot = FindRectTransformByName("UIPlayer");
+            crosshairCanvasRoot = GameplayReferenceCache.FindRectTransformByName("UIPlayer", transform.root);
         }
 
         if (freeCrosshair == null)
         {
-            freeCrosshair = FindRectTransformByName("Crosshair");
+            freeCrosshair = GameplayReferenceCache.FindRectTransformByName("Crosshair", crosshairCanvasRoot != null ? crosshairCanvasRoot : transform.root);
         }
 
         if (autoAimCrosshair == null)
         {
-            autoAimCrosshair = FindRectTransformByName("CrosshairAutoAim");
+            autoAimCrosshair = GameplayReferenceCache.FindRectTransformByName("CrosshairAutoAim", crosshairCanvasRoot != null ? crosshairCanvasRoot : transform.root);
         }
+
+        WarnIfReferencesAreMissing();
     }
 
     private void HandleCombatInput()
@@ -65,6 +74,12 @@ public class PlayerCombat : MonoBehaviour
 
         if (Input.GetMouseButtonDown(0))
         {
+            if (ignoreFirstLeftClick)
+            {
+                ignoreFirstLeftClick = false;
+                return;
+            }
+
             currentWeapon.TryShoot();
         }
     }
@@ -76,15 +91,23 @@ public class PlayerCombat : MonoBehaviour
 
         bool shouldUseAutoAimCrosshair = currentWeapon.HasAutoAimTarget && currentCamera != null;
 
-        if (freeCrosshair != null)
+        if (lastAutoAimCrosshairState != shouldUseAutoAimCrosshair)
         {
-            freeCrosshair.gameObject.SetActive(!shouldUseAutoAimCrosshair);
+            if (freeCrosshair != null)
+            {
+                freeCrosshair.gameObject.SetActive(!shouldUseAutoAimCrosshair);
+            }
+
+            if (autoAimCrosshair != null)
+            {
+                autoAimCrosshair.gameObject.SetActive(shouldUseAutoAimCrosshair);
+            }
+
+            lastAutoAimCrosshairState = shouldUseAutoAimCrosshair;
         }
 
         if (autoAimCrosshair == null)
             return;
-
-        autoAimCrosshair.gameObject.SetActive(shouldUseAutoAimCrosshair);
 
         if (!shouldUseAutoAimCrosshair)
             return;
@@ -94,6 +117,7 @@ public class PlayerCombat : MonoBehaviour
         if (screenPoint.z <= 0f)
         {
             autoAimCrosshair.gameObject.SetActive(false);
+            lastAutoAimCrosshairState = false;
 
             if (freeCrosshair != null)
             {
@@ -114,21 +138,40 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
-    private RectTransform FindRectTransformByName(string objectName)
+    private void HideCrosshairsForLoading()
     {
-        RectTransform[] rectTransforms = FindObjectsByType<RectTransform>(
-            FindObjectsInactive.Include,
-            FindObjectsSortMode.None
-        );
+        ResolveCrosshairReferences();
 
-        for (int i = 0; i < rectTransforms.Length; i++)
+        if (freeCrosshair != null && freeCrosshair.gameObject.activeSelf)
         {
-            if (rectTransforms[i] != null && rectTransforms[i].name == objectName)
-            {
-                return rectTransforms[i];
-            }
+            freeCrosshair.gameObject.SetActive(false);
         }
 
-        return null;
+        if (autoAimCrosshair != null && autoAimCrosshair.gameObject.activeSelf)
+        {
+            autoAimCrosshair.gameObject.SetActive(false);
+        }
+
+        lastAutoAimCrosshairState = null;
+    }
+
+    private bool IsLoadingScreenVisible()
+    {
+        return UILoading.IsAnyVisible;
+    }
+
+    private void WarnIfReferencesAreMissing()
+    {
+        if (hasWarnedMissingReferences)
+            return;
+
+        if (currentWeapon != null && crosshairCanvasRoot != null && freeCrosshair != null && autoAimCrosshair != null)
+            return;
+
+        Debug.LogWarning(
+            "PlayerCombat tiene referencias sin asignar. Revisa weaponHolder, UIPlayer, Crosshair y CrosshairAutoAim en el inspector.",
+            this
+        );
+        hasWarnedMissingReferences = true;
     }
 }

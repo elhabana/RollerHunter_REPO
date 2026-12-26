@@ -8,6 +8,8 @@ public class PlayerHealthUI : MonoBehaviour
     [SerializeField] private Slider healthSlider;
     [SerializeField] private GameObject fillObject;
     [SerializeField] private Image damageFeedbackImage;
+    [SerializeField] private GameObject healthVisibilityRoot;
+    [SerializeField] private bool hideWhileLoading = true;
 
     [Header("Colors")]
     [SerializeField] private Color highHealthColor = Color.green;
@@ -20,22 +22,45 @@ public class PlayerHealthUI : MonoBehaviour
     [SerializeField] private float damageFadeOutSpeed = 2.5f;
 
     private Image fillImage;
+    private CanvasGroup healthCanvasGroup;
+    private GameObject healthCanvasGroupTarget;
+    private UILoading currentLoadingPanel;
     private float currentDamageAlpha;
     private float targetDamageAlpha;
+    private bool? lastLoadingVisibilityState;
 
     private void Awake()
     {
+        if (playerHealth == null)
+        {
+            playerHealth = GetComponentInParent<PlayerHealth>() ??
+                GetComponentInChildren<PlayerHealth>(true);
+        }
+
+        if (healthSlider == null)
+        {
+            healthSlider = GetComponentInChildren<Slider>(true);
+        }
+
+        if (fillObject == null && healthSlider != null && healthSlider.fillRect != null)
+        {
+            fillObject = healthSlider.fillRect.gameObject;
+        }
+
         if (fillObject != null)
         {
             fillImage = fillObject.GetComponent<Image>();
         }
 
+        EnsureHealthCanvasGroup();
+
         if (damageFeedbackImage == null)
         {
-            damageFeedbackImage = FindDamageFeedbackImage();
+            damageFeedbackImage = FindDamageFeedbackImage(transform.root);
         }
 
         SetDamageFeedbackAlpha(0f);
+        UpdateLoadingVisibility();
     }
 
     private void OnEnable()
@@ -45,6 +70,8 @@ public class PlayerHealthUI : MonoBehaviour
             playerHealth.OnHealthChanged += UpdateHealthUI;
             playerHealth.OnDamaged += ShowDamageFeedback;
         }
+
+        UpdateLoadingVisibility();
     }
 
     private void Start()
@@ -67,11 +94,15 @@ public class PlayerHealthUI : MonoBehaviour
     private void Update()
     {
         if (damageFeedbackImage == null)
+        {
+            UpdateLoadingVisibility();
             return;
+        }
 
         targetDamageAlpha = Mathf.MoveTowards(targetDamageAlpha, 0f, damageFadeOutSpeed * Time.deltaTime);
         currentDamageAlpha = Mathf.MoveTowards(currentDamageAlpha, targetDamageAlpha, damageFadeOutSpeed * Time.deltaTime);
         SetDamageFeedbackAlpha(currentDamageAlpha);
+        UpdateLoadingVisibility();
     }
 
     private void UpdateHealthUI(float currentHealth, float maxHealth)
@@ -129,9 +160,12 @@ public class PlayerHealthUI : MonoBehaviour
         damageFeedbackImage.color = color;
     }
 
-    private Image FindDamageFeedbackImage()
+    private Image FindDamageFeedbackImage(Transform root)
     {
-        Image[] images = FindObjectsByType<Image>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        if (root == null)
+            return null;
+
+        Image[] images = root.GetComponentsInChildren<Image>(true);
 
         for (int i = 0; i < images.Length; i++)
         {
@@ -142,5 +176,81 @@ public class PlayerHealthUI : MonoBehaviour
         }
 
         return null;
+    }
+
+    private void EnsureHealthCanvasGroup()
+    {
+        GameObject targetObject = GetVisibilityRoot();
+
+        if (targetObject == null)
+            return;
+
+        if (healthCanvasGroup != null && healthCanvasGroupTarget == targetObject)
+            return;
+
+        healthCanvasGroup = targetObject.GetComponent<CanvasGroup>();
+
+        if (healthCanvasGroup == null)
+        {
+            healthCanvasGroup = targetObject.AddComponent<CanvasGroup>();
+        }
+
+        healthCanvasGroupTarget = targetObject;
+    }
+
+    public GameObject GetVisibilityRoot()
+    {
+        if (healthVisibilityRoot != null)
+            return healthVisibilityRoot;
+
+        if (healthSlider != null)
+        {
+            Canvas canvas = healthSlider.GetComponentInParent<Canvas>(true);
+
+            if (canvas != null)
+            {
+                Transform current = healthSlider.transform;
+                Transform topLevelUiRoot = current;
+
+                while (current.parent != null && current.parent != canvas.transform)
+                {
+                    current = current.parent;
+                    topLevelUiRoot = current;
+                }
+
+                if (topLevelUiRoot != null)
+                    return topLevelUiRoot.gameObject;
+            }
+
+            return healthSlider.gameObject;
+        }
+
+        return transform is RectTransform ? gameObject : null;
+    }
+
+    private void UpdateLoadingVisibility()
+    {
+        if (!hideWhileLoading)
+            return;
+
+        EnsureHealthCanvasGroup();
+
+        if (healthCanvasGroup == null)
+            return;
+
+        bool shouldShow = !IsLoadingScreenVisible();
+
+        if (lastLoadingVisibilityState == shouldShow)
+            return;
+
+        healthCanvasGroup.alpha = shouldShow ? 1f : 0f;
+        healthCanvasGroup.interactable = shouldShow;
+        healthCanvasGroup.blocksRaycasts = shouldShow;
+        lastLoadingVisibilityState = shouldShow;
+    }
+
+    private bool IsLoadingScreenVisible()
+    {
+        return UILoading.IsAnyVisible;
     }
 }

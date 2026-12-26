@@ -13,8 +13,18 @@ public class PlayerSkateMovementVFX : MonoBehaviour
     [Header("Activation")]
     [SerializeField] private float startSpeedThreshold = 1.5f;
     [SerializeField] private float stopSpeedThreshold = 0.75f;
+    [SerializeField] private float maxIntensitySpeed = 24f;
+    [SerializeField] private float minActiveIntensity = 0.25f;
+    [SerializeField] private float maxEmissionMultiplier = 1.8f;
     [SerializeField] private bool requireGrounded = true;
     [SerializeField] private float fadeSpeed = 6f;
+
+    [Header("Skate Audio")]
+    [SerializeField] private AudioClip skateLoopClip;
+    [SerializeField] private AudioSource skateAudioSource;
+    [SerializeField] [Range(0f, 1f)] private float minSkateVolume = 0.04f;
+    [SerializeField] [Range(0f, 1f)] private float maxSkateVolume = 0.28f;
+    [SerializeField] private float audioFadeSpeed = 5f;
 
     private ParticleSystem loopVfxInstance;
     private ParticleSystemRenderer loopVfxRenderer;
@@ -22,6 +32,7 @@ public class PlayerSkateMovementVFX : MonoBehaviour
     private float defaultEmissionRate;
     private float currentIntensity;
     private float targetIntensity;
+    private float currentAudioVolume;
 
     private void Awake()
     {
@@ -30,7 +41,21 @@ public class PlayerSkateMovementVFX : MonoBehaviour
             playerMovement = GetComponent<PlayerMovement>();
         }
 
+        NormalizeThresholds();
+        ConfigureSkateAudioSource();
+        PreloadSkateAudioClip();
         CreateLoopInstanceIfNeeded();
+    }
+
+    private void OnValidate()
+    {
+        NormalizeThresholds();
+        NormalizeAudioSettings();
+    }
+
+    private void OnDisable()
+    {
+        StopSkateAudio();
     }
 
     private void LateUpdate()
@@ -41,7 +66,7 @@ public class PlayerSkateMovementVFX : MonoBehaviour
         CreateLoopInstanceIfNeeded();
         SyncVfxTransform();
 
-        targetIntensity = ShouldActivate() ? 1f : 0f;
+        targetIntensity = ShouldActivate() ? ResolveSpeedIntensity() : 0f;
         currentIntensity = Mathf.MoveTowards(
             currentIntensity,
             targetIntensity,
@@ -49,10 +74,14 @@ public class PlayerSkateMovementVFX : MonoBehaviour
         );
 
         ApplyIntensity(currentIntensity);
+        UpdateSkateAudio(currentIntensity);
     }
 
     private bool ShouldActivate()
     {
+        if (playerMovement.IsAimingMovementActive)
+            return false;
+
         if (requireGrounded && !playerMovement.IsGrounded)
             return false;
 
@@ -94,7 +123,8 @@ public class PlayerSkateMovementVFX : MonoBehaviour
             return;
 
         ParticleSystem.EmissionModule emissionModule = loopVfxInstance.emission;
-        emissionModule.rateOverTimeMultiplier = defaultEmissionRate * intensity;
+        float emissionIntensity = Mathf.Lerp(0f, maxEmissionMultiplier, intensity);
+        emissionModule.rateOverTimeMultiplier = defaultEmissionRate * emissionIntensity;
 
         if (loopVfxRenderer == null)
             return;
@@ -118,8 +148,117 @@ public class PlayerSkateMovementVFX : MonoBehaviour
         loopVfxRenderer.SetPropertyBlock(propertyBlock);
     }
 
+    private void ConfigureSkateAudioSource()
+    {
+        if (skateLoopClip == null)
+            return;
+
+        if (skateAudioSource == null)
+        {
+            skateAudioSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        skateAudioSource.playOnAwake = false;
+        skateAudioSource.loop = true;
+        skateAudioSource.spatialBlend = 0f;
+        skateAudioSource.volume = 0f;
+
+        if (skateAudioSource.clip != skateLoopClip)
+        {
+            skateAudioSource.clip = skateLoopClip;
+        }
+    }
+
+    private void PreloadSkateAudioClip()
+    {
+        if (skateLoopClip == null || skateLoopClip.loadType == AudioClipLoadType.Streaming)
+            return;
+
+        if (skateLoopClip.loadState == AudioDataLoadState.Unloaded)
+        {
+            skateLoopClip.LoadAudioData();
+        }
+    }
+
+    private void UpdateSkateAudio(float intensity)
+    {
+        if (skateLoopClip == null)
+            return;
+
+        ConfigureSkateAudioSource();
+
+        if (skateAudioSource == null)
+            return;
+
+        float targetVolume = intensity > 0f
+            ? Mathf.Lerp(minSkateVolume, maxSkateVolume, Mathf.Clamp01(intensity))
+            : 0f;
+
+        currentAudioVolume = Mathf.MoveTowards(
+            currentAudioVolume,
+            targetVolume,
+            audioFadeSpeed * Time.deltaTime
+        );
+
+        skateAudioSource.volume = currentAudioVolume;
+
+        if (targetVolume > 0f)
+        {
+            if (!skateAudioSource.isPlaying)
+            {
+                skateAudioSource.Play();
+            }
+
+            return;
+        }
+
+        if (currentAudioVolume <= 0.001f && skateAudioSource.isPlaying)
+        {
+            skateAudioSource.Stop();
+        }
+    }
+
+    private void StopSkateAudio()
+    {
+        currentAudioVolume = 0f;
+
+        if (skateAudioSource == null)
+            return;
+
+        skateAudioSource.volume = 0f;
+        skateAudioSource.Stop();
+    }
+
     private bool HasColorProperty(Material material, int propertyId)
     {
         return material != null && material.HasProperty(propertyId);
+    }
+
+    private float ResolveSpeedIntensity()
+    {
+        if (playerMovement == null)
+            return 0f;
+
+        float maxSpeed = Mathf.Max(startSpeedThreshold + 0.01f, maxIntensitySpeed);
+        float speedRatio = Mathf.InverseLerp(startSpeedThreshold, maxSpeed, playerMovement.CurrentPlanarSpeed);
+        return Mathf.Lerp(minActiveIntensity, 1f, speedRatio);
+    }
+
+    private void NormalizeThresholds()
+    {
+        startSpeedThreshold = Mathf.Max(0.01f, startSpeedThreshold);
+        stopSpeedThreshold = Mathf.Clamp(stopSpeedThreshold, 0.01f, startSpeedThreshold);
+        maxIntensitySpeed = Mathf.Max(startSpeedThreshold + 0.01f, maxIntensitySpeed);
+        minActiveIntensity = Mathf.Clamp01(minActiveIntensity);
+        maxEmissionMultiplier = Mathf.Max(0f, maxEmissionMultiplier);
+        fadeSpeed = Mathf.Max(0.01f, fadeSpeed);
+        NormalizeAudioSettings();
+    }
+
+    private void NormalizeAudioSettings()
+    {
+        minSkateVolume = Mathf.Clamp01(minSkateVolume);
+        maxSkateVolume = Mathf.Clamp(maxSkateVolume, minSkateVolume, 1f);
+        audioFadeSpeed = Mathf.Max(0.01f, audioFadeSpeed);
     }
 }

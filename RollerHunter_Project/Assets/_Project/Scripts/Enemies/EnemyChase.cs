@@ -1,191 +1,87 @@
 using UnityEngine;
 using UnityEngine.AI;
+using System.Collections.Generic;
 
-public class EnemyChase : MonoBehaviour
+public partial class EnemyChase : MonoBehaviour, IPooledObjectLifecycle
 {
+    private static readonly List<EnemyChase> ActiveEnemyChases = new List<EnemyChase>();
+
+    private enum ChaseTargetKind
+    {
+        None,
+        Player,
+        Building
+    }
+
     [Header("References")]
     [SerializeField] private EnemyDetection detectionRange;
     [SerializeField] private NavMeshAgent agent;
     [SerializeField] private Rigidbody rb;
+    [SerializeField] private EnemyConfig enemyConfig;
+    [SerializeField] private DefendableBuilding targetBuilding;
 
     [Header("Chase")]
-    [SerializeField] private float updateRate = 0.2f;
+    [SerializeField] private float updateRate = 0.05f;
+    [SerializeField] private float initialRepathJitter = 0.15f;
     [SerializeField] private float stopDistance = 1.5f;
     [SerializeField] private float navMeshRecoveryRadius = 1.5f;
+    [SerializeField] private float fallbackTargetRefreshInterval = 0.5f;
 
     [Header("Rotation")]
     [SerializeField] private float rotationSpeed = 8f;
+    [SerializeField] private float destinationRefreshDistance = 0.35f;
 
-    [Header("Roaming")]
-    [SerializeField] private bool roamWhenIdle = true;
-    [SerializeField] private float roamRadius = 12f;
-    [SerializeField] private float roamArrivalDistance = 1f;
-    [SerializeField] private Vector2 roamPauseRange = new Vector2(0.5f, 1.5f);
+    [Header("Open Space Preference")]
+    [SerializeField] private bool preferOpenSpaces = true;
+    [SerializeField] private float openSpaceSearchRadius = 5f;
+    [SerializeField] private float openSpaceMinClearance = 2.25f;
+    [SerializeField] private int openSpaceCandidateSamples = 12;
+    [SerializeField] private int openSpaceProbeCount = 8;
+    [SerializeField] private float openSpaceRepathInterval = 0.25f;
+
+    [Header("Spawn Return")]
+    [SerializeField] private float spawnReturnArrivalDistance = 1.2f;
+    [SerializeField] private float spawnReturnRepathInterval = 0.5f;
+
+    [Header("Stuck Recovery")]
+    [SerializeField] private float stuckCheckInterval = 0.5f;
+    [SerializeField] private float stuckVelocityThreshold = 0.15f;
+    [SerializeField] private float stuckDistanceEpsilon = 0.2f;
+    [SerializeField] private float stuckRepathDelay = 1.5f;
+    [SerializeField] private float stuckRedirectSearchRadius = 4f;
+    [SerializeField] private int stuckRedirectCandidateSamples = 12;
+
+    [Header("Hit Recoil")]
+    [SerializeField] private float hitRecoilDistance = 2f;
+    [SerializeField] private float hitRetreatDuration = 0.6f;
 
     private float nextUpdateTime;
-    private float nextRoamTime;
-    private Vector3 roamOrigin;
+    private float nextFallbackTargetResolveTime;
+    private float retreatUntilTime;
+    private float alertUntilTime;
+    private float nextOpenSpaceResolveTime;
+    private Vector3 retreatDestination;
+    private Vector3 lastRequestedDestination;
+    private Vector3 lastRawDestination;
+    private Vector3 spawnReturnDestination;
+    private Vector3 lastStuckCheckPosition;
+    private NavMeshPath openSpacePath;
+    private NavMeshPath destinationValidationPath;
+    private float baseAgentSpeed;
+    private float appliedDifficultySpeedMultiplier = 1f;
+    private float stuckElapsedTime;
+    private float nextStuckCheckTime;
+    private float nextStuckRepathTime;
+    private bool hasRequestedDestination;
+    private bool hasResolvedOpenSpaceDestination;
+    private bool isReturningToSpawn;
+    private PlayerHealth forcedPlayerTarget;
+    private ChaseTargetKind activeTargetKind;
+    private Transform activeTargetTransform;
+    private SpawnPoint spawnReturnPoint;
+    private EnemySpawnFeedback spawnReturnFeedback;
+    private readonly List<DefendableBuilding> aliveBuildingsBuffer = new List<DefendableBuilding>(8);
 
-    private void Reset()
-    {
-        agent = GetComponent<NavMeshAgent>();
-        rb = GetComponent<Rigidbody>();
-    }
+    public bool IsReturningToSpawn => isReturningToSpawn;
 
-    private void Awake()
-    {
-        if (agent == null)
-        {
-            agent = GetComponent<NavMeshAgent>();
-        }
-
-        if (agent != null)
-        {
-            agent.updateRotation = false;
-        }
-
-        if (rb == null)
-        {
-            rb = GetComponent<Rigidbody>();
-        }
-
-        if (rb != null)
-        {
-            rb.isKinematic = true;
-            rb.interpolation = RigidbodyInterpolation.Interpolate;
-        }
-
-        roamOrigin = transform.position;
-    }
-
-    private void Update()
-    {
-        if (detectionRange == null || agent == null)
-            return;
-
-        if (!agent.isOnNavMesh && !TryRecoverToNavMesh())
-            return;
-
-        PlayerHealth target = detectionRange.CurrentTarget;
-
-        if (target == null || target.IsDead)
-        {
-            UpdateRoaming();
-            return;
-        }
-
-        agent.stoppingDistance = stopDistance;
-        RotateTowardsTarget(target.transform);
-
-        if (Time.time < nextUpdateTime)
-            return;
-
-        nextUpdateTime = Time.time + updateRate;
-        agent.SetDestination(target.transform.position);
-    }
-
-    private void UpdateRoaming()
-    {
-        if (!roamWhenIdle)
-        {
-            agent.ResetPath();
-            return;
-        }
-
-        agent.stoppingDistance = 0f;
-
-        if (agent.pathPending)
-            return;
-
-        if (HasReachedCurrentRoamDestination())
-        {
-            if (nextRoamTime <= 0f)
-            {
-                nextRoamTime = Time.time + Random.Range(roamPauseRange.x, roamPauseRange.y);
-            }
-
-            if (Time.time >= nextRoamTime)
-            {
-                TrySetNextRoamDestination();
-            }
-
-            return;
-        }
-
-        RotateTowardsVelocity();
-    }
-
-    private bool TryRecoverToNavMesh()
-    {
-        if (!NavMesh.SamplePosition(transform.position, out NavMeshHit hit, navMeshRecoveryRadius, NavMesh.AllAreas))
-            return false;
-
-        bool warped = agent.Warp(hit.position);
-
-        if (warped && rb != null)
-        {
-            rb.linearVelocity = Vector3.zero;
-            rb.angularVelocity = Vector3.zero;
-        }
-
-        return warped;
-    }
-
-    private bool HasReachedCurrentRoamDestination()
-    {
-        if (!agent.hasPath)
-            return true;
-
-        return agent.remainingDistance <= roamArrivalDistance;
-    }
-
-    private void TrySetNextRoamDestination()
-    {
-        for (int attempt = 0; attempt < 8; attempt++)
-        {
-            Vector2 randomCircle = Random.insideUnitCircle * roamRadius;
-            Vector3 candidate = roamOrigin + new Vector3(randomCircle.x, 0f, randomCircle.y);
-
-            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, roamRadius, NavMesh.AllAreas))
-                continue;
-
-            agent.SetDestination(hit.position);
-            nextRoamTime = 0f;
-            return;
-        }
-
-        nextRoamTime = Time.time + 0.5f;
-    }
-
-    private void RotateTowardsTarget(Transform target)
-    {
-        Vector3 direction = target.position - transform.position;
-        direction.y = 0f;
-
-        if (direction.sqrMagnitude < 0.01f)
-            return;
-
-        Quaternion targetRotation = Quaternion.LookRotation(direction.normalized);
-        transform.rotation = Quaternion.Slerp(
-            transform.rotation,
-            targetRotation,
-            rotationSpeed * Time.deltaTime
-        );
-    }
-
-    private void RotateTowardsVelocity()
-    {
-        Vector3 direction = agent.desiredVelocity;
-        direction.y = 0f;
-
-        if (direction.sqrMagnitude < 0.01f)
-            return;
-
-        Quaternion targetRotation = Quaternion.LookRotation(direction.normalized);
-        transform.rotation = Quaternion.Slerp(
-            transform.rotation,
-            targetRotation,
-            rotationSpeed * Time.deltaTime
-        );
-    }
 }

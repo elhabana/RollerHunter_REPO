@@ -18,6 +18,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public float CurrentHealth { get; private set; }
     public float MaxHealth => maxHealth;
     public bool IsDead { get; private set; }
+    public bool DestroyOnDeath => destroyOnDeath;
 
     public event Action<float, float> OnHealthChanged;
     public event Action<DamageFeedbackData> OnDamaged;
@@ -44,8 +45,6 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         CurrentHealth = Mathf.Max(CurrentHealth - amount, 0f);
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
         OnDamaged?.Invoke(feedbackData);
-
-        Debug.Log(gameObject.name + " recibe " + amount + " de dano. Vida restante: " + CurrentHealth);
 
         if (CurrentHealth <= 0f)
         {
@@ -88,18 +87,66 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
     }
 
+    public void ApplyMaxHealthBonus(float bonus, bool healByBonus)
+    {
+        if (bonus <= 0f)
+            return;
+
+        maxHealth += bonus;
+
+        if (healByBonus && !IsDead)
+        {
+            CurrentHealth = Mathf.Min(CurrentHealth + bonus, maxHealth);
+        }
+        else
+        {
+            CurrentHealth = Mathf.Min(CurrentHealth, maxHealth);
+        }
+
+        OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+    }
+
     private void Die()
     {
         if (IsDead)
             return;
 
         IsDead = true;
-        Debug.Log(gameObject.name + " ha muerto");
         OnDied?.Invoke();
 
-        if (destroyOnDeath)
+        GameOverMenuController gameOverMenuController = GetComponent<GameOverMenuController>() ??
+            GetComponentInParent<GameOverMenuController>() ??
+            GetComponentInChildren<GameOverMenuController>(true);
+
+        if (gameOverMenuController == null)
         {
-            Destroy(gameObject);
+            Transform root = transform.root;
+
+            if (root != null)
+            {
+                gameOverMenuController = root.GetComponentInChildren<GameOverMenuController>(true);
+            }
+        }
+
+        if (gameOverMenuController == null)
+        {
+            gameOverMenuController = GameplayReferenceCache.FindFirst<GameOverMenuController>();
+        }
+
+        if (gameOverMenuController != null)
+        {
+            gameOverMenuController.ShowGameOverFromPlayerDeathEvent();
+        }
+    }
+
+    public void DestroyPlayerObject()
+    {
+        GameObject targetObject = transform.root != null ? transform.root.gameObject : gameObject;
+
+        if (targetObject != null)
+        {
+            targetObject.SetActive(false);
+            Destroy(targetObject);
         }
     }
 }

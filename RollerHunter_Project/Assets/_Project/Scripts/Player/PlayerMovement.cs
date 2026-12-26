@@ -1,12 +1,15 @@
+using System;
 using UnityEngine;
 
-public class PlayerMovement : MonoBehaviour
+public partial class PlayerMovement : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private Transform cameraTransform;
+    [SerializeField] private WeaponShooter weaponShooter;
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 14f;
+    [SerializeField] private float pathSpeedMultiplier = 1.2f;
     [SerializeField] private float acceleration = 24f;
     [SerializeField] private float deceleration = 12f;
     [SerializeField] private float directionResponsiveness = 10f;
@@ -14,36 +17,67 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float brakingDeceleration = 20f;
     [SerializeField] private float highSpeedTurnResponsiveness = 3f;
     [SerializeField] private float reverseTurnMultiplier = 0.45f;
+    [SerializeField] [Range(-1f, 1f)] private float turnSpeedLossStartAlignment = 0.35f;
+    [SerializeField] [Range(0f, 1f)] private float sharpTurnSpeedRetention = 0.7f;
+    [SerializeField] [Range(0f, 1f)] private float reverseTurnSpeedRetention = 0.2f;
+    [SerializeField] private float turnSpeedLossDeceleration = 28f;
     [SerializeField] private float airControlPercent = 0.55f;
+
+    [Header("Aiming Movement")]
+    [SerializeField] [Range(0f, 1f)] private float aimingSpeedMultiplier = 0.7f;
+    [SerializeField] [Min(0f)] private float aimingAcceleration = 60f;
+    [SerializeField] [Min(0f)] private float aimingDeceleration = 70f;
 
     [Header("Jump")]
     [SerializeField] private float jumpForce = 7f;
     [SerializeField] private float groundCheckDistance = 1.2f;
     [SerializeField] private LayerMask groundLayer;
+    [SerializeField] private string pathTag = "Caminos";
 
     private Rigidbody rb;
     private Vector2 moveInput;
     private Vector3 moveDirection;
     private bool jumpPressed;
     private bool isGrounded;
+    private bool isOnPath;
+    private bool hasCheckedGround;
+    private bool hasWarnedMissingPathTag;
 
     private bool isAimRotationOverriding;
     private Vector3 aimLookDirection;
     private float aimRotationEndTime;
 
     public bool IsGrounded => isGrounded;
+    public bool IsOnPath => isOnPath;
     public bool HasMoveInput => moveInput.sqrMagnitude > 0.01f;
+    public bool IsAimingMovementActive => weaponShooter != null && weaponShooter.IsAiming && isGrounded;
     public float CurrentPlanarSpeed => GetHorizontalVelocity().magnitude;
     public Vector3 CurrentPlanarVelocity => GetHorizontalVelocity();
+    public event Action Jumped;
+    public event Action Landed;
 
     private void Awake()
     {
+        NormalizePathTag();
+        NormalizeAimingMovementSettings();
+
+        if (weaponShooter == null)
+        {
+            weaponShooter = GetComponentInChildren<WeaponShooter>(true);
+        }
+
         rb = GetComponent<Rigidbody>();
 
         if (rb != null)
         {
             rb.interpolation = RigidbodyInterpolation.Interpolate;
         }
+    }
+
+    private void OnValidate()
+    {
+        NormalizePathTag();
+        NormalizeAimingMovementSettings();
     }
 
     private void Update()
@@ -59,97 +93,6 @@ public class PlayerMovement : MonoBehaviour
         HandleJump();
     }
 
-    public void OverrideRotationFromAim(Vector3 lookDirection, float duration)
-    {
-        if (lookDirection.sqrMagnitude < 0.01f)
-            return;
-
-        aimLookDirection = lookDirection.normalized;
-        aimRotationEndTime = Time.time + duration;
-        isAimRotationOverriding = true;
-    }
-
-    private void ReadInput()
-    {
-        float horizontal = Input.GetAxisRaw("Horizontal");
-        float vertical = Input.GetAxisRaw("Vertical");
-
-        moveInput = new Vector2(horizontal, vertical).normalized;
-
-        if (Input.GetKeyDown(KeyCode.Space))
-            jumpPressed = true;
-    }
-
-    private void HandleMovement()
-    {
-        Vector3 cameraForward = cameraTransform.forward;
-        Vector3 cameraRight = cameraTransform.right;
-
-        cameraForward.y = 0f;
-        cameraRight.y = 0f;
-
-        cameraForward.Normalize();
-        cameraRight.Normalize();
-
-        moveDirection = (cameraForward * moveInput.y + cameraRight * moveInput.x).normalized;
-        Vector3 currentHorizontalVelocity = GetHorizontalVelocity();
-        float controlFactor = isGrounded ? 1f : airControlPercent;
-        Vector3 newHorizontalVelocity;
-
-        if (moveDirection.sqrMagnitude < 0.001f)
-        {
-            newHorizontalVelocity = Vector3.MoveTowards(
-                currentHorizontalVelocity,
-                Vector3.zero,
-                deceleration * controlFactor * Time.fixedDeltaTime
-            );
-        }
-        else
-        {
-            float currentSpeed = currentHorizontalVelocity.magnitude;
-            float speedRatio = moveSpeed > 0.01f ? Mathf.Clamp01(currentSpeed / moveSpeed) : 0f;
-            float steeringResponsiveness = Mathf.Lerp(
-                directionResponsiveness,
-                highSpeedTurnResponsiveness,
-                speedRatio
-            );
-
-            Vector3 currentDirection = currentSpeed > 0.01f
-                ? currentHorizontalVelocity / currentSpeed
-                : moveDirection;
-
-            float alignment = Vector3.Dot(currentDirection, moveDirection);
-            float reverseFactor = alignment < 0f ? reverseTurnMultiplier : 1f;
-
-            Vector3 steeredDirection = Vector3.Slerp(
-                currentDirection,
-                moveDirection,
-                steeringResponsiveness * reverseFactor * controlFactor * Time.fixedDeltaTime
-            ).normalized;
-
-            float targetSpeed = moveSpeed * moveInput.magnitude;
-            float speedStep = acceleration * controlFactor * Time.fixedDeltaTime;
-            float nextSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, speedStep);
-
-            if (alignment < -0.15f && currentSpeed > targetSpeed)
-            {
-                nextSpeed = Mathf.MoveTowards(
-                    currentSpeed,
-                    targetSpeed * 0.25f,
-                    brakingDeceleration * controlFactor * Time.fixedDeltaTime
-                );
-            }
-
-            newHorizontalVelocity = steeredDirection * nextSpeed;
-        }
-
-        rb.linearVelocity = new Vector3(
-            newHorizontalVelocity.x,
-            rb.linearVelocity.y,
-            newHorizontalVelocity.z
-        );
-    }
-
     public void ApplyPlanarImpulse(Vector3 impulse)
     {
         if (impulse.sqrMagnitude < 0.0001f)
@@ -159,75 +102,31 @@ public class PlayerMovement : MonoBehaviour
         rb.AddForce(planarImpulse, ForceMode.Impulse);
     }
 
-    private void HandleRotation()
+    public void ApplyMoveSpeedMultiplier(float multiplier)
     {
-        if (isAimRotationOverriding)
-        {
-            if (Time.time <= aimRotationEndTime)
-            {
-                Quaternion aimTargetRotation = Quaternion.LookRotation(aimLookDirection);
-                Quaternion aimSmoothRotation = Quaternion.Slerp(
-                    rb.rotation,
-                    aimTargetRotation,
-                    rotationSpeed * Time.fixedDeltaTime
-                );
-
-                rb.MoveRotation(aimSmoothRotation);
-                return;
-            }
-
-            isAimRotationOverriding = false;
-        }
-
-        Vector3 horizontalVelocity = GetHorizontalVelocity();
-
-        if (horizontalVelocity.sqrMagnitude < 0.01f)
+        if (multiplier <= 0f)
             return;
 
-        Vector3 lookDirection = horizontalVelocity.normalized;
-
-        Quaternion targetRotation = Quaternion.LookRotation(lookDirection);
-        Quaternion smoothRotation = Quaternion.Slerp(
-            rb.rotation,
-            targetRotation,
-            rotationSpeed * Time.fixedDeltaTime
-        );
-
-        rb.MoveRotation(smoothRotation);
-    }
-
-    private void HandleJump()
-    {
-        if (!jumpPressed)
-            return;
-
-        if (!isGrounded)
-        {
-            jumpPressed = false;
-            return;
-        }
-
-        Vector3 velocity = rb.linearVelocity;
-        velocity.y = 0f;
-        rb.linearVelocity = velocity;
-
-        rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-
-        jumpPressed = false;
-    }
-
-    private void CheckGround()
-    {
-        isGrounded = Physics.Raycast(
-            transform.position,
-            Vector3.down,
-            groundCheckDistance,
-            groundLayer
-        );
+        moveSpeed *= multiplier;
     }
 
     private Vector3 GetHorizontalVelocity()
     {
         return new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+    }
+
+    private void NormalizePathTag()
+    {
+        if (string.IsNullOrWhiteSpace(pathTag) || pathTag == "camino" || pathTag == "caminos")
+        {
+            pathTag = "Caminos";
+        }
+    }
+
+    private void NormalizeAimingMovementSettings()
+    {
+        aimingSpeedMultiplier = Mathf.Clamp01(aimingSpeedMultiplier);
+        aimingAcceleration = Mathf.Max(0f, aimingAcceleration);
+        aimingDeceleration = Mathf.Max(0f, aimingDeceleration);
     }
 }
